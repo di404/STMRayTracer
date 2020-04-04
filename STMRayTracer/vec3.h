@@ -5,6 +5,8 @@
 #include <stdlib.h>
 #include <iostream>
 
+const double pi = 3.1415926535;
+
 class vec3
 {
 public:

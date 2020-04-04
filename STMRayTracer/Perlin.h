@@ -4,13 +4,12 @@
 #include "vec3.h"
 
 
-#define MAXFLOAT 100000
 #define MRAND 0x100000000LL
 #define CRAND 0xB16
 #define ARAND 0x5DEECE66DLL
 
 static unsigned long long seed = 1;
-double drand48(void)
+double random_double(void)
 {
     seed = (ARAND * seed + CRAND) & 0xFFFFFFFFFFFFLL;
     unsigned int x = seed >> 16;
@@ -93,14 +92,14 @@ public:
 static vec3* perlin_generate() {
     vec3* p = new vec3[256];
     for (int i = 0; i < 256; ++i)
-        p[i] = unit_vector(vec3(-1 + 2 * drand48(), -1 + 2 * drand48(), -1 + 2 * drand48()));
+        p[i] = unit_vector(vec3(-1 + 2 * random_double(), -1 + 2 * random_double(), -1 + 2 * random_double()));
     return p;
 }
 
 // 改变序列函数
 void permute(int* p, int n) {
     for (int i = n - 1; i > 0; i--) {
-        int target = int(drand48() * (i + 1));
+        int target = int(random_double() * (i + 1));
         int tmp = p[i];
         p[i] = p[target];
         p[target] = tmp;

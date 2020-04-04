@@ -8,7 +8,6 @@ struct hit_record;
 
 
 
-double drand48();
 
 
 float schlick(float cosine, float ref_idx) {
@@ -38,7 +37,7 @@ vec3 reflect(const vec3& v, const vec3& n) {
 vec3 random_in_unit_sphere() {
 	vec3 p;
 	do {
-		p = 2.0 * vec3(drand48(), drand48(), drand48()) - vec3(1, 1, 1);
+		p = 2.0 * vec3(random_double(), random_double(), random_double()) - vec3(1, 1, 1);
 	} while (p.squared_length() >= 1.0);
 	return p;
 }
@@ -110,7 +109,7 @@ public:
 		else
 			reflect_prob = 1.0;
 		// 随机数小与反射系数，设为反射光线，反之为折射光线
-		if (drand48() < reflect_prob)
+		if (random_double() < reflect_prob)
 			scattered = ray(rec.p, reflected);
 		else
 			scattered = ray(rec.p, refracted);

@@ -1,7 +1,7 @@
 #ifndef HITABLELISTH
 #define HITABLELISTH
 
-#include "Hitable.h"
+#include "hitable.h"
 
 
 class HitableList : public Hitable {

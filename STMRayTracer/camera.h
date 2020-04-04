@@ -3,7 +3,6 @@
 
 #include"ray.h"
 
-#define M_PI 3.1415926535
 
 class Camera{
     public:
@@ -14,7 +13,7 @@ class Camera{
             origin = vec3(0.0, 0.0, 0.0);
 
             vec3 u, v, w;
-            float theta = fov * M_PI / 180;
+            float theta = fov * pi / 180;
             float half_height = tan(theta / 2);
             float half_width = aspect * half_height;
             origin = lookfrom;

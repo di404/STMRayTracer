@@ -54,6 +54,11 @@ public:
 	aabb box;
 };
 
+bool bvh_node::bounding_box(float t0, float t1, aabb& output) const {
+    output = box;
+    return true;
+}
+
 bool bvh_node::hit(const ray& r, float tmin, float tmax, hit_record& rec) const {
     if (box.hit(r, tmin, tmax))
     {
@@ -142,7 +147,7 @@ public:
 };
 
 rotate_y::rotate_y(Hitable* p, float angle) : ptr(p) {
-    float radians = (M_PI / 180.) * angle;
+    float radians = (pi / 180.) * angle;
     sin_theta = sin(radians);
     cos_theta = cos(radians);
     hasbox = ptr->bounding_box(0, 1, bbox);

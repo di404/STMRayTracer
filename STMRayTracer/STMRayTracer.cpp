@@ -5,7 +5,6 @@
 
 #include <vector>
 #include<stdlib.h>
-#include<Windows.h> // 之后换成pthread
 #include"vec3.h"
 #include"ray.h"
 #include"float.h"
@@ -23,14 +22,10 @@
 using namespace std;
 
 
-#define MAXFLOAT 100000
-#define MRAND 0x100000000LL
-#define CRAND 0xB16
-#define ARAND 0x5DEECE66DLL
+const float max_distance = 100000;
 
 #define RENDER_TO_PICTURE 1
 
-//static unsigned long long seed = 1;
 SDL_Window* window;
 SDL_Texture* s_texture;
 SDL_Renderer* renderer;
@@ -45,27 +40,19 @@ bool update_flag = false;
 uint8_t pixels[texWidth * texHeight * 4];
 
 
-double drand48(void);
-//{
-//    seed = (ARAND * seed + CRAND) & 0xFFFFFFFFFFFFLL;
-//    unsigned int x = seed >> 16;
-//    return 	((double)x / (double)MRAND);
-//
-//}
-
 float hit_sphere(const vec3& center, float radius, const ray& r);
 
 vec3 random_in_sphere() {
     vec3 p;
     do {
-        p = 2.0 * vec3(drand48(), drand48(), drand48()) - vec3(1, 1, 1);
+        p = 2.0 * vec3(random_double(), random_double(), random_double()) - vec3(1, 1, 1);
     } while (p.squared_length() > 1.0);
     return p;
 }
 
 vec3 color(const ray& r, Hitable* world, int depth) {
     hit_record rec;
-    if (world->hit(r, 0.001, MAXFLOAT, rec)) {
+    if (world->hit(r, 0.001, max_distance, rec)) {
         // 散射后的光线
         ray scattered;
         // 衰减
@@ -81,7 +68,7 @@ vec3 color(const ray& r, Hitable* world, int depth) {
             return emitted;
         }
     }
-    //if (world->hit(r, 0.0, MAXFLOAT, rec)) {
+    //if (world->hit(r, 0.0, max_distance, rec)) {
     //    vec3 target = rec.p + rec.normal + random_in_sphere();
     //    return 0.5 * color(ray(rec.p, target - rec.p), world );
     //}
@@ -114,7 +101,7 @@ static int update(void *ptr)
     Uint64 start = SDL_GetPerformanceCounter();
     while (1)
     {
-        Sleep(16);
+        SDL_Delay(16);
         if (false&&!update_flag)continue;
 
         SDL_SetRenderDrawColor(renderer, 0, 0, 0, SDL_ALPHA_OPAQUE);
@@ -151,19 +138,19 @@ static int update(void *ptr)
 //    int i = 1;
 //    for (int a = -11; a < 11; a++) {
 //        for (int b = -11; b < 11; b++) {
-//            float choose_mat = drand48();
-//            vec3 center(a + 0.9 * drand48(), 0.2, b + 0.9 * drand48());
+//            float choose_mat = random_double();
+//            vec3 center(a + 0.9 * random_double(), 0.2, b + 0.9 * random_double());
 //            if ((center - vec3(4, 0.2, 0)).length() > 0.9) {
 //                if (choose_mat < 0.8) {  // diffuse
 //                    // 运动模糊的小球
 //                    list[i++] = new sphere(center, 40,
-//                        new Lambertian(new constant_texture(vec3(drand48() * drand48(), drand48() * drand48(),
-//                            drand48() * drand48()))));
+//                        new Lambertian(new constant_texture(vec3(random_double() * random_double(), random_double() * random_double(),
+//                            random_double() * random_double()))));
 //                }
 //                else if (choose_mat < 0.95) { // metal
 //                    list[i++] = new sphere(center, 0.2,
-//                        new Metal(vec3(0.5 * (1 + drand48()), 0.5 * (1 + drand48()),
-//                            0.5 * (1 + drand48())), 0.5 * drand48()));
+//                        new Metal(vec3(0.5 * (1 + random_double()), 0.5 * (1 + random_double()),
+//                            0.5 * (1 + random_double())), 0.5 * random_double()));
 //                }
 //                else {  // glass
 //                    list[i++] = new sphere(center, 0.2, new Dielectric(1.5));
@@ -277,8 +264,8 @@ int main(int argc, char** argv)
                 vec3 col = vec3(0, 0, 0);
                 for (int s = 0; s < ns; s++)
                 {
-                    float u = float(i + drand48()) / float(xsize);
-                    float v = float(j + drand48()) / float(ysize);
+                    float u = float(i + random_double()) / float(xsize);
+                    float v = float(j + random_double()) / float(ysize);
                     //ray r(origin, lower_left_corner +u*horizontal +v*vertical);
                     ray r = cam.get_ray(u, v);
                     vec3 _p = r.point_at_parameter(2.0);

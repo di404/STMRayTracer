@@ -4,7 +4,7 @@
 #define PETER_SHIRLEY_PROJECT_CODE_TEXTURE_H
 
 #include "vec3.h"
-#include "perlin.h"
+#include "Perlin.h"
 
 class texture {
 public:
