@@ -274,7 +274,7 @@ int main(int argc, char** argv)
                 col = col / float(ns);
                 col = vec3(sqrt(col[0]), sqrt(col[1]), sqrt(col[2])); // gamma 2
 
-                const unsigned int offset = (texWidth * 4 * (texHeight-j)) + i * 4;
+                const unsigned int offset = (texWidth * 4 * (texHeight - 1 - j)) + i * 4;
                 p[offset + 0] = (p[offset + 0] * ii + (unsigned char)(255 * col[2])) / (ii + 1);    /* R */
                 p[offset + 1] = (p[offset + 1] * ii + (unsigned char)(255 * col[1])) / (ii + 1);   /* G */
                 p[offset + 2] = (p[offset + 2] * ii + (unsigned char)(255 * col[0])) / (ii + 1);   /* B */
