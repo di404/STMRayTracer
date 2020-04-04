@@ -29,13 +29,9 @@ const float max_distance = 100000;
 SDL_Window* window;
 SDL_Texture* s_texture;
 SDL_Renderer* renderer;
-SDL_Thread* thread;
-SDL_Event event;
 
 const int texWidth = 500;
 const int texHeight = 500;
-bool running = true;
-bool update_flag = false;
 
 uint8_t pixels[texWidth * texHeight * 4];
 
@@ -91,46 +87,20 @@ float hit_sphere(const vec3& center, float radius, const ray& r) {
 
 }
 
-static int update(void *ptr)
+static bool quit(const SDL_Event& event)
 {
-    SDL_Init(SDL_INIT_EVERYTHING);
-
-    window = SDL_CreateWindow("Render Test", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, texWidth, texHeight, SDL_WINDOW_SHOWN);
-    renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED);
-    s_texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, texWidth, texHeight);
-    Uint64 start = SDL_GetPerformanceCounter();
-    while (1)
-    {
-        SDL_Delay(16);
-        if (false&&!update_flag)continue;
-
-        SDL_SetRenderDrawColor(renderer, 0, 0, 0, SDL_ALPHA_OPAQUE);
-        SDL_RenderClear(renderer);
-
-        while (SDL_PollEvent(&event))
-        {
-            if ((SDL_QUIT == event.type) ||
-                (SDL_KEYDOWN == event.type && SDL_SCANCODE_ESCAPE == event.key.keysym.scancode))
-            {
-                running = false;
-                break;
-            }
-        }
-
-        SDL_UpdateTexture(s_texture, NULL, &pixels[0], texWidth * 4);
-
-        SDL_RenderCopy(renderer, s_texture, NULL, NULL);
-        SDL_RenderPresent(renderer);
-
-        const Uint64 end = SDL_GetPerformanceCounter();
-        const static Uint64 freq = 10000000;//SDL_GetPerformanceFrequency();
-        const double seconds = (end - start) / static_cast<double>(freq);
-        cout << "Frame time: " << seconds << "s" << endl;
-        start = SDL_GetPerformanceCounter(); 
-        update_flag = false;
-    }
-    return 0;
+    return event.type == SDL_QUIT ||
+        (event.type == SDL_KEYDOWN && event.key.keysym.scancode == SDL_SCANCODE_ESCAPE);
 }
+
+static void update()
+{
+    SDL_UpdateTexture(s_texture, NULL, pixels, texWidth * 4);
+    SDL_RenderClear(renderer);
+    SDL_RenderCopy(renderer, s_texture, NULL, NULL);
+    SDL_RenderPresent(renderer);
+}
+
 //Hitable* random_scene() {
 //    int n = 500;
 //    Hitable** list = new Hitable * [n + 1];
@@ -226,14 +196,15 @@ Hitable* test1() {
 }
 int main(int argc, char** argv)
 {
+    SDL_Init(SDL_INIT_VIDEO);
 
+    window = SDL_CreateWindow("Render Test", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, texWidth, texHeight, SDL_WINDOW_SHOWN);
+    renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED);
+    s_texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, texWidth, texHeight);
 
-    thread = SDL_CreateThread(update, "render", (void*)NULL);
-    cout << thread;
-
-    //vector< unsigned char > pixels(texWidth * texHeight * 4, 0);
-
-    ////////////////////
+    SDL_Event event;
+    Uint32 last_update = SDL_GetTicks();
+    bool running = true;
 
     int const xsize = texWidth, ysize = texHeight;
     int const ns = 1; //内循环采样次数
@@ -257,9 +228,9 @@ int main(int argc, char** argv)
     Camera cam(lookfrom, lookat, vec3(0, 100, 0), vfov, float(xsize) / float(ysize));
     //Camera cam(vec3(0, 0, 2.2), vec3(0, 0, 0), vec3(0, 1, 0), 30, float(texWidth) / float(texHeight));
 
-    for (int ii = 0; ii < nss; ii++)
+    for (int ii = 0; ii < nss && running; ii++)
     {
-        for (int j = ysize - 1; j >= 0; j--)
+        for (int j = ysize - 1; j >= 0; j--) {
             for (int i = 0; i < xsize; i++) {
                 vec3 col = vec3(0, 0, 0);
                 for (int s = 0; s < ns; s++)
@@ -280,7 +251,15 @@ int main(int argc, char** argv)
                 p[offset + 2] = (p[offset + 2] * ii + (unsigned char)(255 * col[0])) / (ii + 1);   /* B */
                 p[offset + 3] = 255;// (unsigned char)(255 * 1);         /* A */
             }
-        update_flag = true;
+            if (SDL_GetTicks() - last_update >= 16 || j == 0) {
+                while (SDL_PollEvent(&event)) {
+                    if (quit(event)) running = false;
+                }
+                if (!running) break;
+                update();
+                last_update = SDL_GetTicks();
+            }
+        }
     }
     if (RENDER_TO_PICTURE)
     {
@@ -288,8 +267,14 @@ int main(int argc, char** argv)
         svpng(fp, xsize, ysize, pixels, 0);
         fclose(fp);*/
     }
-    system("pause");
-
-    return 1;
+    while (running && SDL_WaitEvent(&event)) {
+        if (quit(event)) break;
+        if (event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_EXPOSED)
+            update();
+    }
+    SDL_DestroyTexture(s_texture);
+    SDL_DestroyRenderer(renderer);
+    SDL_DestroyWindow(window);
+    SDL_Quit();
+    return 0;
 }
-
