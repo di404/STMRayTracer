@@ -24,8 +24,6 @@ using namespace std;
 
 const float max_distance = 100000;
 
-#define RENDER_TO_PICTURE 1
-
 SDL_Window* window;
 SDL_Texture* s_texture;
 SDL_Renderer* renderer;
@@ -37,7 +35,14 @@ vec3 accumulation[texWidth * texHeight];
 uint8_t pixels[texWidth * texHeight * 4];
 
 
-float hit_sphere(const vec3& center, float radius, const ray& r);
+bool save_picture(const char* path) {
+    FILE* fp = fopen(path, "wb");
+    if (!fp) return false;
+    svpng(fp, texWidth, texHeight, pixels, 1);
+    return fclose(fp) == 0;
+}
+
+
 
 vec3 random_in_sphere() {
     vec3 p;
@@ -197,12 +202,13 @@ Hitable* test1() {
 }
 int main(int argc, char** argv)
 {
-    SDL_Init(SDL_INIT_VIDEO);
-
-    window = SDL_CreateWindow("Render Test", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, texWidth, texHeight, SDL_WINDOW_SHOWN);
-    renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED);
-    s_texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, texWidth, texHeight);
-
+    const char* output = argc > 1 ? argv[1] : nullptr;
+    if (!output) {
+        SDL_Init(SDL_INIT_VIDEO);
+        window = SDL_CreateWindow("Render Test", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, texWidth, texHeight, SDL_WINDOW_SHOWN);
+        renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED);
+        s_texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STREAMING, texWidth, texHeight);
+    }
     SDL_Event event;
     Uint32 last_update = SDL_GetTicks();
     bool running = true;
@@ -248,10 +254,10 @@ int main(int argc, char** argv)
                 accumulation[index] += col / float(ns);
                 col = accumulation[index] / float(ii + 1);
                 for (int c = 0; c < 3; c++)
-                    p[4*index + c] = (unsigned char)(255 * sqrt(ffmin(col[2-c], 1.0f)));
+                    p[4*index + c] = (unsigned char)(255 * sqrt(ffmin(col[c], 1.0f)));
                 p[4*index + 3] = 255;
             }
-            if (SDL_GetTicks() - last_update >= 16 || j == 0) {
+            if (!output && (SDL_GetTicks() - last_update >= 16 || j == 0)) {
                 while (SDL_PollEvent(&event)) {
                     if (quit(event)) running = false;
                 }
@@ -261,12 +267,7 @@ int main(int argc, char** argv)
             }
         }
     }
-    if (RENDER_TO_PICTURE)
-    {
-        /*FILE* fp = fopen("out.png", "wb");
-        svpng(fp, xsize, ysize, pixels, 0);
-        fclose(fp);*/
-    }
+    if (output) return save_picture(output) ? 0 : 1;
     while (running && SDL_WaitEvent(&event)) {
         if (quit(event)) break;
         if (event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_EXPOSED)
