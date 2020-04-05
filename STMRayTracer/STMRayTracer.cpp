@@ -33,6 +33,7 @@ SDL_Renderer* renderer;
 const int texWidth = 500;
 const int texHeight = 500;
 
+vec3 accumulation[texWidth * texHeight];
 uint8_t pixels[texWidth * texHeight * 4];
 
 
@@ -242,14 +243,13 @@ int main(int argc, char** argv)
                     vec3 _p = r.point_at_parameter(2.0);
                     col += color(r, world,0);
                 }
-                col = col / float(ns);
-                col = vec3(sqrt(col[0]), sqrt(col[1]), sqrt(col[2])); // gamma 2
-
-                const unsigned int offset = (texWidth * 4 * (texHeight - 1 - j)) + i * 4;
-                p[offset + 0] = (p[offset + 0] * ii + (unsigned char)(255 * col[2])) / (ii + 1);    /* R */
-                p[offset + 1] = (p[offset + 1] * ii + (unsigned char)(255 * col[1])) / (ii + 1);   /* G */
-                p[offset + 2] = (p[offset + 2] * ii + (unsigned char)(255 * col[0])) / (ii + 1);   /* B */
-                p[offset + 3] = 255;// (unsigned char)(255 * 1);         /* A */
+                int index = texWidth * (texHeight - 1 - j) + i;
+                if (ii == 0) accumulation[index] = vec3(0, 0, 0);
+                accumulation[index] += col / float(ns);
+                col = accumulation[index] / float(ii + 1);
+                for (int c = 0; c < 3; c++)
+                    p[4*index + c] = (unsigned char)(255 * sqrt(ffmin(col[2-c], 1.0f)));
+                p[4*index + 3] = 255;
             }
             if (SDL_GetTicks() - last_update >= 16 || j == 0) {
                 while (SDL_PollEvent(&event)) {
