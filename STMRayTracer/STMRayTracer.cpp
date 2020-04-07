@@ -22,6 +22,7 @@
 using namespace std;
 
 
+bool use_sky = false;
 const float max_distance = 100000;
 
 SDL_Window* window;
@@ -75,6 +76,7 @@ vec3 color(const ray& r, Hitable* world, int depth) {
     //    return 0.5 * color(ray(rec.p, target - rec.p), world );
     //}
     else {
+        if (!use_sky) return vec3(0,0,0);
         vec3 unit_dir = unit_vector(r.direction());
         float t = 0.5 * (unit_dir.y() + 1.0);
         return(1.0 - t) * vec3(1.0, 1.0, 1.0) + t * vec3(0.5, 0.7, 1.0);
@@ -148,7 +150,7 @@ Hitable* cornell_box() {
     Material* red = new Lambertian(new constant_texture(vec3(0.65, 0.05, 0.05)));
     Material* white = new Lambertian(new constant_texture(vec3(0.73, 0.73, 0.73)));
     Material* green = new Lambertian(new constant_texture(vec3(0.12, 0.45, 0.15)));
-    Material* light = new DiffuseLight(new constant_texture(vec3(100, 100, 100)));
+    Material* light = new DiffuseLight(new constant_texture(vec3(15, 15, 15)));
     
     Material* gloss = new Dielectric(0.75f);
     Material* gloss2 = new Dielectric(0.95f);
