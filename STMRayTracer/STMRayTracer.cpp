@@ -144,7 +144,7 @@ static void update()
 //    return new HitableList(list, i);
 //}
 
-Hitable* cornell_box() {
+Hitable* cornell_box(bool boxes) {
     Hitable** list = new Hitable * [8];
     int i = 0;
     Material* red = new Lambertian(new constant_texture(vec3(0.65, 0.05, 0.05)));
@@ -153,7 +153,7 @@ Hitable* cornell_box() {
     Material* light = new DiffuseLight(new constant_texture(vec3(15, 15, 15)));
     
     Material* gloss = new Dielectric(0.75f);
-    Material* gloss2 = new Dielectric(0.95f);
+    Material* gloss2 = new Dielectric(1.5f);
 
     Material* gold = new Metal(vec3(0.8, 0.6, 0.2), 0.75f);
     Material* silver = new Metal(vec3(0.8, 0.8, 0.8), 0.35f);
@@ -168,40 +168,25 @@ Hitable* cornell_box() {
     list[i++] = new flip_normals(new xy_rect(0, 555, 0, 555, 555, white));
     //list[i++] = new xy_rect(0, 555, 0, 955, 0, red);
 
-    //box
-    //list[i++] = new translate(new rotate_y(new Box(vec3(0, 0, 0), vec3(165, 165, 165), white), -18), vec3(130, 0, 65));
-    //list[i++] = new translate(new rotate_y(new Box(vec3(0, 0, 0), vec3(165, 330, 165), white), 15), vec3(265, 0, 295));
-    
-    //sphere
-    list[i++] = new sphere(vec3(150, 90, 150), 90, gloss2);
-    list[i++] = new sphere(vec3(350, 130, 350), 130, iron);
-
+    if (boxes) {
+        list[i++] = new translate(new rotate_y(new Box(vec3(0, 0, 0), vec3(165, 165, 165), white), -18), vec3(130, 0, 65));
+        list[i++] = new translate(new rotate_y(new Box(vec3(0, 0, 0), vec3(165, 330, 165), white), 15), vec3(265, 0, 295));
+    } else {
+        list[i++] = new sphere(vec3(150, 90, 150), 90, gloss2);
+        list[i++] = new sphere(vec3(350, 130, 350), 130, iron);
+    }
     return new HitableList(list, i);
 }
-Hitable* test1() {
-    Hitable** list = new Hitable * [4];
-    int i = 0;
-    Material* red = new Lambertian(new constant_texture(vec3(0.65, 0.05, 0.05)));
-    Material* white = new Lambertian(new constant_texture(vec3(0.73, 0.73, 0.73)));
-    Material* green = new Lambertian(new constant_texture(vec3(0.12, 0.45, 0.15)));
-    Material* light = new DiffuseLight(new constant_texture(vec3(100, 100, 100)));
-
-    Material* gloss = new Dielectric(0.75f);
-    Material* gloss2 = new Dielectric(0.95f);
-
-    Material* gold = new Metal(vec3(0.8, 0.6, 0.2), 0.75f);
-    Material* silver = new Metal(vec3(0.8, 0.8, 0.8), 0.35f);
-    Material* iron = new Metal(vec3(0.8, 0.8, 0.8), 0.1f);
-
-    //Material* g
-    list[0] = new sphere(vec3(0, 0, -1), 0.5, white);
-    list[1] = new sphere(vec3(0, -100.5, -1), 100, white);
-    list[2] = new sphere(vec3(1, 0, -1), 0.5, white);
-    list[3] = new sphere(vec3(-1, 0, -1), 0.5, white);
-    
-
-    return new HitableList(list, i);
+Hitable* balls() {
+    Hitable** list = new Hitable*[4];
+    list[0] = new sphere(vec3(0,-1000,0), 1000, new Lambertian(
+        new checker_texture(new constant_texture(vec3(.18,.26,.15)), new constant_texture(vec3(.8,.8,.7)))));
+    list[1] = new sphere(vec3(-1.7, .75, 1.6), .75, new Metal(vec3(.86,.56,.25), .08));
+    list[2] = new sphere(vec3(0, 1, 0), 1, new Dielectric(1.5));
+    list[3] = new sphere(vec3(1.8, 1.2, -2), 1.2, new Lambertian(new noise_texture(3)));
+    return new HitableList(list, 4);
 }
+
 int main(int argc, char** argv)
 {
     const char* output = argc > 1 ? argv[1] : nullptr;
@@ -219,23 +204,13 @@ int main(int argc, char** argv)
     int const ns = 1; //内循环采样次数
     int const nss = 100; //外循环迭代次数
     uint8_t* p = pixels;
-    //unsigned char rgb[xsize * ysize * 3], * p = rgb;
-    unsigned x, y;
-
-    vec3 lower_left_corner(-2.0, -1.0, -1.0);
-    vec3 horizontal(4.0, 0.0, 0.0);
-    vec3 vertical(0.0, 2.0, 0.0);
-    vec3 origin(0.0, 0.0, 0.0);
-
-    Hitable* world = cornell_box();
-    
-    vec3 lookfrom(278, 278, -700);
-    vec3 lookat(278, 278, 0);
-    float dist_to_focus = 10.0;
-    float aperture = 0.1;
-    float vfov = 40.0;
-    Camera cam(lookfrom, lookat, vec3(0, 100, 0), vfov, float(xsize) / float(ysize));
-    //Camera cam(vec3(0, 0, 2.2), vec3(0, 0, 0), vec3(0, 1, 0), 30, float(texWidth) / float(texHeight));
+    int scene = argc > 2 ? atoi(argv[2]) : 0;
+    use_sky = scene == 2;
+    Hitable* world = use_sky ? balls() : cornell_box(scene == 1);
+    vec3 lookfrom = use_sky ? vec3(0,2,8) : vec3(278,278,-700);
+    vec3 lookat = use_sky ? vec3(0,1,0) : vec3(278,278,0);
+    float vfov = use_sky ? 41 : 40;
+    Camera cam(lookfrom, lookat, vec3(0,1,0), vfov, float(xsize) / ysize);
 
     for (int ii = 0; ii < nss && running; ii++)
     {
