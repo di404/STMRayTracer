@@ -210,7 +210,8 @@ int main(int argc, char** argv)
     vec3 lookfrom = use_sky ? vec3(0,2,8) : vec3(278,278,-700);
     vec3 lookat = use_sky ? vec3(0,1,0) : vec3(278,278,0);
     float vfov = use_sky ? 41 : 40;
-    Camera cam(lookfrom, lookat, vec3(0,1,0), vfov, float(xsize) / ysize);
+    Camera cam(lookfrom, lookat, vec3(0,1,0), vfov, float(xsize) / ysize,
+               use_sky ? .55f : 0, use_sky ? 6.4f : 1);
 
     for (int ii = 0; ii < nss && running; ii++)
     {
