@@ -177,11 +177,13 @@ Hitable* cornell_box(bool boxes) {
     }
     return new HitableList(list, i);
 }
-Hitable* balls() {
+Hitable* balls(bool moving) {
     Hitable** list = new Hitable*[4];
     list[0] = new sphere(vec3(0,-1000,0), 1000, new Lambertian(
         new checker_texture(new constant_texture(vec3(.18,.26,.15)), new constant_texture(vec3(.8,.8,.7)))));
-    list[1] = new sphere(vec3(-1.7, .75, 1.6), .75, new Metal(vec3(.86,.56,.25), .08));
+    sphere* gold = new sphere(vec3(-1.55, .75, 1.6), .75, new Metal(vec3(.86,.56,.25), .08));
+    if (moving) gold->velocity = vec3(0, 1.1, 0);
+    list[1] = gold;
     list[2] = new sphere(vec3(0, 1, 0), 1, new Dielectric(1.5));
     list[3] = new sphere(vec3(1.8, 1.2, -2), 1.2, new Lambertian(new noise_texture(3)));
     return new HitableList(list, 4);
@@ -205,13 +207,14 @@ int main(int argc, char** argv)
     int const nss = 100; //外循环迭代次数
     uint8_t* p = pixels;
     int scene = argc > 2 ? atoi(argv[2]) : 0;
-    use_sky = scene == 2;
-    Hitable* world = use_sky ? balls() : cornell_box(scene == 1);
+    use_sky = scene == 2 || scene == 3;
+    Hitable* world = use_sky ? balls(scene == 3) : cornell_box(scene == 1);
     vec3 lookfrom = use_sky ? vec3(0,2,8) : vec3(278,278,-700);
     vec3 lookat = use_sky ? vec3(0,1,0) : vec3(278,278,0);
-    float vfov = use_sky ? 41 : 40;
+    float vfov = use_sky ? 44 : 40;
     Camera cam(lookfrom, lookat, vec3(0,1,0), vfov, float(xsize) / ysize,
-               use_sky ? .55f : 0, use_sky ? 6.4f : 1);
+               scene == 2 ? .55f : 0, use_sky ? 6.4f : 1);
+    if (scene == 3) cam.shutter = 1;
 
     for (int ii = 0; ii < nss && running; ii++)
     {
