@@ -34,9 +34,11 @@ class Camera{
                 } while (p.squared_length() >= 1);
                 offset = lens_radius * (p.x()*u + p.y()*v);
             }
-            return ray(origin + offset, lower_left_corner + s*horizontal + t*vertical - origin - offset);
+            float time = shutter > 0 ? shutter * random_double() : 0;
+            return ray(origin + offset, lower_left_corner + s*horizontal + t*vertical - origin - offset, time);
         }
 
+        float shutter = 0;
         float lens_radius;
         vec3 u, v, w;
         vec3 lower_left_corner;

@@ -12,14 +12,19 @@ class sphere:public Hitable{
         bool bounding_box(float t0, float t1, aabb& box) const;
         virtual bool hit(const ray& r, float tmin, float tmax, hit_record& rec)const;
         vec3 center;
+        vec3 velocity = vec3(0,0,0);
+        vec3 position(float time) const { return center + time*velocity; }
         float radius;
         Material* mat_ptr;
 };
 bool sphere::bounding_box(float t0, float t1, aabb& box) const {
-    box = aabb(center - vec3(radius, radius, radius), center + vec3(radius, radius, radius));
+    vec3 size(radius,radius,radius);
+    box = surrounding_box(aabb(position(t0)-size, position(t0)+size),
+                          aabb(position(t1)-size, position(t1)+size));
     return true;
-};
+}
 bool sphere::hit(const ray& r, float t_min, float t_max, hit_record& rec)const{
+    vec3 center = position(r.time());
     vec3 oc = r.origin() - center;
     float a = dot(r.direction(), r.direction());
     float b = dot(oc, r.direction());
