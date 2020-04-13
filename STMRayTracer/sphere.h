@@ -30,29 +30,19 @@ bool sphere::hit(const ray& r, float t_min, float t_max, hit_record& rec)const{
     float b = dot(oc, r.direction());
     float c = dot(oc,oc) - radius*radius;
     float discriminant = b*b -a*c;
-    if(discriminant>0){
-        float temp = (-b-sqrt(b*b-a*c))/a;
-        if(temp<t_max&&temp>t_min){
-            rec.t = temp;
-            rec.p = r.point_at_parameter(rec.t);
-            rec.normal = (rec.p-center)/radius;
-
-            rec.mat_ptr = mat_ptr;
-            return true;
-        }
-        temp = (-b + sqrt(b*b-a*c))/a;
-        if(temp<t_max && temp>t_min){
-            rec.t = temp;
-            rec.p = r.point_at_parameter(rec.t);
-            rec.normal = (rec.p - center)/radius;
-            rec.mat_ptr = mat_ptr;
-
-            return true;
-        }
+    if (discriminant <= 0) return false;
+    float root = sqrt(discriminant);
+    float t = (-b - root) / a;
+    if (t <= t_min || t >= t_max) {
+        t = (-b + root) / a;
+        if (t <= t_min || t >= t_max) return false;
     }
-    return false;
+    rec.t = t;
+    rec.p = r.point_at_parameter(t);
+    rec.normal = (rec.p - center) / radius;
+    rec.u = 0.5f - atan2(rec.normal.z(), rec.normal.x()) / (2*pi);
+    rec.v = 0.5f + asin(ffmax(-1, ffmin(1, rec.normal.y()))) / pi;
+    rec.mat_ptr = mat_ptr;
+    return true;
 }
-
-
-
 #endif
