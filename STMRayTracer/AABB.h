@@ -32,8 +32,8 @@ public:
 		for (int a = 0; a < 3; a++)
 		{
 			float invD = 1.0f / r.direction()[a];
-			float t0 = (m_min()[a] - r.direction()[a]) * invD;
-			float t1 = (m_max()[a] - r.direction()[a]) * invD;
+			float t0 = (m_min()[a] - r.origin()[a]) * invD;
+			float t1 = (m_max()[a] - r.origin()[a]) * invD;
 
 			if (invD < 0.0f)
 				std::swap(t0, t1);
