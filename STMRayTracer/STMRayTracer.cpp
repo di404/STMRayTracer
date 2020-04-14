@@ -12,7 +12,6 @@
 #include"svpng.inc"
 #include"hitable_list.h"
 #include"sphere.h"
-#define STB_IMAGE_IMPLEMENTATION
 #include"material.h"
 #include"Rect.h"
 //#include"AABB.h"
