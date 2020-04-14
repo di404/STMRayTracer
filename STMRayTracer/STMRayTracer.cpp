@@ -12,6 +12,7 @@
 #include"svpng.inc"
 #include"hitable_list.h"
 #include"sphere.h"
+#define STB_IMAGE_IMPLEMENTATION
 #include"material.h"
 #include"Rect.h"
 //#include"AABB.h"
@@ -189,6 +190,13 @@ Hitable* balls(bool moving) {
     return new HitableList(list, 4);
 }
 
+Hitable* earth() {
+    char* base = SDL_GetBasePath();
+    string path = string(base) + "earth.jpg";
+    SDL_free(base);
+    return new sphere(vec3(0,1,0), 1, new Lambertian(new image_texture(path.c_str())));
+}
+
 int main(int argc, char** argv)
 {
     const char* output = argc > 1 ? argv[1] : nullptr;
@@ -207,11 +215,11 @@ int main(int argc, char** argv)
     int const nss = 100; //外循环迭代次数
     uint8_t* p = pixels;
     int scene = argc > 2 ? atoi(argv[2]) : 0;
-    use_sky = scene == 2 || scene == 3;
-    Hitable* world = use_sky ? balls(scene == 3) : cornell_box(scene == 1);
+    use_sky = scene >= 2 && scene <= 4;
+    Hitable* world = scene == 4 ? earth() : use_sky ? balls(scene == 3) : cornell_box(scene == 1);
     vec3 lookfrom = use_sky ? vec3(0,2,8) : vec3(278,278,-700);
     vec3 lookat = use_sky ? vec3(0,1,0) : vec3(278,278,0);
-    float vfov = use_sky ? 44 : 40;
+    float vfov = scene == 4 ? 18 : use_sky ? 44 : 40;
     Camera cam(lookfrom, lookat, vec3(0,1,0), vfov, float(xsize) / ysize,
                scene == 2 ? .55f : 0, use_sky ? 6.4f : 1);
     if (scene == 3) cam.shutter = 1;

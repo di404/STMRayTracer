@@ -9,3 +9,7 @@ if(WIN32)
     target_link_libraries(STMRayTracer PRIVATE SDL2::SDL2main)
 endif()
 target_link_libraries(STMRayTracer PRIVATE SDL2::SDL2)
+
+add_custom_command(TARGET STMRayTracer POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+    "${CMAKE_CURRENT_SOURCE_DIR}/STMRayTracer/earth.jpg" "$<TARGET_FILE_DIR:STMRayTracer>/earth.jpg")

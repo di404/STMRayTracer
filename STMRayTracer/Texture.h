@@ -5,10 +5,29 @@
 
 #include "vec3.h"
 #include "Perlin.h"
+#include "stb_image.h"
 
 class texture {
 public:
     virtual vec3 value(float u, float v, const vec3& p) const = 0;
+};
+
+class image_texture : public texture {
+public:
+    int width, height;
+    unsigned char* data;
+    image_texture(const char* path) {
+        data = stbi_load(path, &width, &height, nullptr, 3);
+    }
+    ~image_texture() { stbi_image_free(data); }
+    vec3 value(float u, float v, const vec3& p) const {
+        if (!data) return vec3(1,0,1);
+        int x = int(u * width) % width;
+        int y = int((1-v) * (height-1));
+        unsigned char* rgb = data + 3*(y*width + x);
+        vec3 c = vec3(rgb[0], rgb[1], rgb[2]) / 255.0f;
+        return c*c;
+    }
 };
 
 class constant_texture : public texture {
