@@ -109,40 +109,31 @@ static void update()
     SDL_RenderPresent(renderer);
 }
 
-//Hitable* random_scene() {
-//    int n = 500;
-//    Hitable** list = new Hitable * [n + 1];
-//    list[0] = new sphere(vec3(0, -700, 0), 700, new Lambertian(vec3(0.5, 0.5, 0.5)));
-//    int i = 1;
-//    for (int a = -11; a < 11; a++) {
-//        for (int b = -11; b < 11; b++) {
-//            float choose_mat = random_double();
-//            vec3 center(a + 0.9 * random_double(), 0.2, b + 0.9 * random_double());
-//            if ((center - vec3(4, 0.2, 0)).length() > 0.9) {
-//                if (choose_mat < 0.8) {  // diffuse
-//                    // 运动模糊的小球
-//                    list[i++] = new sphere(center, 40,
-//                        new Lambertian(new constant_texture(vec3(random_double() * random_double(), random_double() * random_double(),
-//                            random_double() * random_double()))));
-//                }
-//                else if (choose_mat < 0.95) { // metal
-//                    list[i++] = new sphere(center, 0.2,
-//                        new Metal(vec3(0.5 * (1 + random_double()), 0.5 * (1 + random_double()),
-//                            0.5 * (1 + random_double())), 0.5 * random_double()));
-//                }
-//                else {  // glass
-//                    list[i++] = new sphere(center, 0.2, new Dielectric(1.5));
-//                }
-//            }
-//        }
-//    }
-//
-//    list[i++] = new sphere(vec3(0, 1, 0), 1.0, new Dielectric(2.5));
-//    list[i++] = new sphere(vec3(-4, 1, 0), 1.0, new Lambertian(vec3(0.4, 0.2, 0.1)));
-//    list[i++] = new sphere(vec3(4, 1, 0), 1.0, new Metal(vec3(1, 1, 1), 0.0));
-//
-//    return new HitableList(list, i);
-//}
+Hitable* random_scene() {
+    Hitable* list[500];
+    int i = 0;
+    list[i++] = new sphere(vec3(0,-1000,0),1000,
+        new Lambertian(new constant_texture(vec3(.48,.48,.48))));
+    for (int a = -11; a < 11; a++) {
+        for (int b = -11; b < 11; b++) {
+            vec3 center(a + .85*random_double(), .2, b + .85*random_double());
+            if (fabs(center.z()) < 1.2 && fabs(center.x()) < 3.6) continue;
+            double m = random_double();
+            Material* mat;
+            if (m < .65) {
+                vec3 c(random_double(), random_double(), random_double());
+                mat = new Lambertian(new constant_texture(c*c));
+            } else if (m < .9) {
+                mat = new Metal(vec3(.7,.72,.75), .3*random_double());
+            } else mat = new Dielectric(1.5);
+            list[i++] = new sphere(center, .2, mat);
+        }
+    }
+    list[i++] = new sphere(vec3(0,1,0), 1, new Dielectric(1.5));
+    list[i++] = new sphere(vec3(-2.4,1,0), 1, new Lambertian(new constant_texture(vec3(.55,.13,.05))));
+    list[i++] = new sphere(vec3(2.4,1,0), 1, new Metal(vec3(.9,.66,.32), .06));
+    return new bvh_node(list, i, 0, 1);
+}
 
 Hitable* cornell_box(bool boxes) {
     Hitable** list = new Hitable * [8];
@@ -211,16 +202,21 @@ int main(int argc, char** argv)
 
     int const xsize = texWidth, ysize = texHeight;
     int const ns = 1; //内循环采样次数
-    int const nss = 100; //外循环迭代次数
+    int const nss = argc > 3 ? atoi(argv[3]) : 100; //外循环迭代次数
     uint8_t* p = pixels;
     int scene = argc > 2 ? atoi(argv[2]) : 0;
-    use_sky = scene >= 2 && scene <= 4;
-    Hitable* world = scene == 4 ? earth() : use_sky ? balls(scene == 3) : cornell_box(scene == 1);
+    use_sky = scene >= 2 && scene <= 5;
+    Hitable* world = scene == 5 ? random_scene() : scene == 4 ? earth() : use_sky ? balls(scene == 3) : cornell_box(scene == 1);
     vec3 lookfrom = use_sky ? vec3(0,2,8) : vec3(278,278,-700);
     vec3 lookat = use_sky ? vec3(0,1,0) : vec3(278,278,0);
     float vfov = scene == 4 ? 18 : use_sky ? 44 : 40;
+    if (scene == 5) {
+        lookfrom = vec3(6, 2.6, 9);
+        lookat = vec3(0, .65, 0);
+        vfov = 36;
+    }
     Camera cam(lookfrom, lookat, vec3(0,1,0), vfov, float(xsize) / ysize,
-               scene == 2 ? .55f : 0, use_sky ? 6.4f : 1);
+               scene == 2 ? .55f : scene == 5 ? .12f : 0, scene == 5 ? 11 : use_sky ? 6.4f : 1);
     if (scene == 3) cam.shutter = 1;
 
     for (int ii = 0; ii < nss && running; ii++)
