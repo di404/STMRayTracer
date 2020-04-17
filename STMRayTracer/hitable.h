@@ -1,6 +1,7 @@
 #ifndef HitableH
 #define HitableH
 
+#include <algorithm>
 #include "ray.h"
 #include"AABB.h"
 
@@ -59,48 +60,34 @@ bool bvh_node::bounding_box(float t0, float t1, aabb& output) const {
     return true;
 }
 
-bool bvh_node::hit(const ray& r, float tmin, float tmax, hit_record& rec) const {
-    if (box.hit(r, tmin, tmax))
-    {
-        hit_record left_rec, right_rec;
-        bool hit_left = left->hit(r, tmin, tmax, left_rec);
-        bool hit_right = right->hit(r, tmin, tmax, right_rec);
-        if (hit_left && hit_right)           // 击中重叠部分
-        {
-            if (left_rec.t < right_rec.t)
-                rec = left_rec;             // 击中左子树
-            else
-                rec = right_rec;            // 击中右子树
-            return true;
-        }
-        else if (hit_left)
-        {
-            rec = left_rec;
-            return  true;
-        }
-        else if (hit_right)
-        {
-            rec = right_rec;
-            return true;
-        }
-        else
-            return false;
+bvh_node::bvh_node(Hitable** list, int n, float t0, float t1) {
+    if (n == 1) {
+        left = right = list[0];
+        left->bounding_box(t0, t1, box);
+        return;
     }
-    else
-        return false; // 未击中任何物体
+    int axis = rand() % 3;
+    std::sort(list, list+n, [=](Hitable* a, Hitable* b) {
+        aabb x, y;
+        a->bounding_box(t0, t1, x);
+        b->bounding_box(t0, t1, y);
+        return x.m_min()[axis] < y.m_min()[axis];
+    });
+    int mid = n / 2;
+    left = new bvh_node(list, mid, t0, t1);
+    right = new bvh_node(list+mid, n-mid, t0, t1);
+    aabb a, b;
+    left->bounding_box(t0, t1, a);
+    right->bounding_box(t0, t1, b);
+    box = surrounding_box(a, b);
 }
 
-int box_x_compare(const void* a, const void* b)
-{
-    aabb box_left, box_right;
-    Hitable* ah = *(Hitable**)a;
-    Hitable* bh = *(Hitable**)b;
-    if (!ah->bounding_box(0, 0, box_left) || !bh->bounding_box(0, 0, box_right))
-        std::cerr << "No bounding box in bvh_node constructor\n";
-    if (box_left.m_min().x() - box_right.m_min().x() < 0.0)
-        return  -1;
-    else
-        return 1;
+bool bvh_node::hit(const ray& r, float tmin, float tmax, hit_record& rec) const {
+    if (!box.hit(r, tmin, tmax)) return false;
+    bool hit_left = left->hit(r, tmin, tmax, rec);
+    if (left == right) return hit_left;
+    bool hit_right = right->hit(r, tmin, hit_left ? rec.t : tmax, rec);
+    return hit_left || hit_right;
 }
 
 // 用于instance的移动
