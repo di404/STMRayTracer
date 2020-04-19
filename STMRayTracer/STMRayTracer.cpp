@@ -195,6 +195,36 @@ Hitable* earth() {
     return new sphere(vec3(0,1,0), 1, new Lambertian(new image_texture(path.c_str())));
 }
 
+struct Scene {
+    Hitable* world = nullptr;
+    vec3 eye, target;
+    float fov, focus, aperture, shutter;
+
+    Camera camera() const {
+        Camera cam(eye, target, vec3(0,1,0), fov, float(texWidth)/texHeight, aperture, focus);
+        cam.shutter = shutter;
+        return cam;
+    }
+};
+
+Scene get_scene(int id) {
+    if (id < 0 || id > 6) id = 0;
+    static Scene scenes[7];
+    Scene& scene = scenes[id];
+    use_sky = id >= 2 && id <= 5;
+    if (scene.world) return scene;
+    if (id == 5)
+        scene = {random_scene(), vec3(6,2.6,9), vec3(0,.65,0), 36, 11, .12f, 0};
+    else if (id == 4)
+        scene = {earth(), vec3(0,2,8), vec3(0,1,0), 18, 8, 0, 0};
+    else if (id == 2 || id == 3)
+        scene = {balls(id == 3), vec3(0,2,8), vec3(0,1,0), 44, 6.4f,
+                 id == 2 ? .55f : 0.f, id == 3 ? 1.f : 0.f};
+    else
+        scene = {cornell_box(id == 1, id == 6), vec3(278,278,-700), vec3(278,278,0), 40, 950, 0, 0};
+    return scene;
+}
+
 int main(int argc, char** argv)
 {
     const char* output = argc > 1 ? argv[1] : nullptr;
@@ -209,23 +239,12 @@ int main(int argc, char** argv)
     bool running = true;
 
     int const xsize = texWidth, ysize = texHeight;
-    int const ns = 1; //内循环采样次数
-    int const nss = argc > 3 ? atoi(argv[3]) : 100; //外循环迭代次数
+    int const ns = 1;
+    int const nss = argc > 3 ? atoi(argv[3]) : 100;
     uint8_t* p = pixels;
-    int scene = argc > 2 ? atoi(argv[2]) : 0;
-    use_sky = scene >= 2 && scene <= 5;
-    Hitable* world = scene == 5 ? random_scene() : scene == 4 ? earth() : use_sky ? balls(scene == 3) : cornell_box(scene == 1, scene == 6);
-    vec3 lookfrom = use_sky ? vec3(0,2,8) : vec3(278,278,-700);
-    vec3 lookat = use_sky ? vec3(0,1,0) : vec3(278,278,0);
-    float vfov = scene == 4 ? 18 : use_sky ? 44 : 40;
-    if (scene == 5) {
-        lookfrom = vec3(6, 2.6, 9);
-        lookat = vec3(0, .65, 0);
-        vfov = 36;
-    }
-    Camera cam(lookfrom, lookat, vec3(0,1,0), vfov, float(xsize) / ysize,
-               scene == 2 ? .55f : scene == 5 ? .12f : 0, scene == 5 ? 11 : use_sky ? 6.4f : 1);
-    if (scene == 3) cam.shutter = 1;
+    Scene scene = get_scene(argc > 2 ? atoi(argv[2]) : 0);
+    Hitable* world = scene.world;
+    Camera cam = scene.camera();
 
     for (int ii = 0; ii < nss && running; ii++)
     {
