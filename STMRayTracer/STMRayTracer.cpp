@@ -17,6 +17,7 @@
 //#include"AABB.h"
 #include"Texture.h"
 #include"Box.h"
+#include "Medium.h"
 
 
 using namespace std;
@@ -135,13 +136,13 @@ Hitable* random_scene() {
     return new bvh_node(list, i, 0, 1);
 }
 
-Hitable* cornell_box(bool boxes) {
+Hitable* cornell_box(bool boxes, bool smoke) {
     Hitable** list = new Hitable * [8];
     int i = 0;
     Material* red = new Lambertian(new constant_texture(vec3(0.65, 0.05, 0.05)));
     Material* white = new Lambertian(new constant_texture(vec3(0.73, 0.73, 0.73)));
     Material* green = new Lambertian(new constant_texture(vec3(0.12, 0.45, 0.15)));
-    Material* light = new DiffuseLight(new constant_texture(vec3(15, 15, 15)));
+    Material* light = new DiffuseLight(new constant_texture(smoke ? vec3(7,7,7) : vec3(15,15,15)));
     
     Material* gloss = new Dielectric(0.75f);
     Material* gloss2 = new Dielectric(1.5f);
@@ -153,15 +154,22 @@ Hitable* cornell_box(bool boxes) {
     //Material* g
     list[i++] = new flip_normals(new yz_rect(0, 555, 0, 555, 555, green));
     list[i++] = new yz_rect(0, 555, 0, 555, 0, red);
-    list[i++] = new xz_rect(213, 343, 227, 332, 554, light);
+    if (smoke) list[i++] = new xz_rect(113,443,127,432,554,light);
+    else list[i++] = new xz_rect(213, 343, 227, 332, 554, light);
     list[i++] = new flip_normals(new xz_rect(0, 555, 0, 555, 555, white));
     list[i++] = new xz_rect(0, 555, 0, 555, 0, white);
     list[i++] = new flip_normals(new xy_rect(0, 555, 0, 555, 555, white));
     //list[i++] = new xy_rect(0, 555, 0, 955, 0, red);
 
-    if (boxes) {
-        list[i++] = new translate(new rotate_y(new Box(vec3(0, 0, 0), vec3(165, 165, 165), white), -18), vec3(130, 0, 65));
-        list[i++] = new translate(new rotate_y(new Box(vec3(0, 0, 0), vec3(165, 330, 165), white), 15), vec3(265, 0, 295));
+    if (boxes || smoke) {
+        Hitable* short_box = new translate(new rotate_y(new Box(vec3(0, 0, 0), vec3(165, 165, 165), white), -18), vec3(130, 0, 65));
+        Hitable* tall_box = new translate(new rotate_y(new Box(vec3(0, 0, 0), vec3(165, 330, 165), white), 15), vec3(265, 0, 295));
+        if (smoke) {
+            short_box = new ConstantMedium(short_box, .01f, vec3(1,1,1));
+            tall_box = new ConstantMedium(tall_box, .01f, vec3(0,0,0));
+        }
+        list[i++] = short_box;
+        list[i++] = tall_box;
     } else {
         list[i++] = new sphere(vec3(150, 90, 150), 90, gloss2);
         list[i++] = new sphere(vec3(350, 130, 350), 130, iron);
@@ -206,7 +214,7 @@ int main(int argc, char** argv)
     uint8_t* p = pixels;
     int scene = argc > 2 ? atoi(argv[2]) : 0;
     use_sky = scene >= 2 && scene <= 5;
-    Hitable* world = scene == 5 ? random_scene() : scene == 4 ? earth() : use_sky ? balls(scene == 3) : cornell_box(scene == 1);
+    Hitable* world = scene == 5 ? random_scene() : scene == 4 ? earth() : use_sky ? balls(scene == 3) : cornell_box(scene == 1, scene == 6);
     vec3 lookfrom = use_sky ? vec3(0,2,8) : vec3(278,278,-700);
     vec3 lookat = use_sky ? vec3(0,1,0) : vec3(278,278,0);
     float vfov = scene == 4 ? 18 : use_sky ? 44 : 40;
