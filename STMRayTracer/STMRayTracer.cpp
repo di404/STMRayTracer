@@ -1,7 +1,10 @@
 ﻿#include<iostream>
 
 #include <SDL.h>
-#include <SDL_render.h>
+#include <GL/gl3w.h>
+#include "imgui.h"
+#include "imgui_impl_sdl.h"
+#include "imgui_impl_opengl3.h"
 
 #include <vector>
 #include<stdlib.h>
@@ -27,8 +30,8 @@ bool use_sky = false;
 const float max_distance = 100000;
 
 SDL_Window* window;
-SDL_Texture* s_texture;
-SDL_Renderer* renderer;
+SDL_GLContext context;
+GLuint image;
 
 const int texWidth = 500;
 const int texHeight = 500;
@@ -102,12 +105,40 @@ static bool quit(const SDL_Event& event)
         (event.type == SDL_KEYDOWN && event.key.keysym.scancode == SDL_SCANCODE_ESCAPE);
 }
 
-static void update()
-{
-    SDL_UpdateTexture(s_texture, NULL, pixels, texWidth * 4);
-    SDL_RenderClear(renderer);
-    SDL_RenderCopy(renderer, s_texture, NULL, NULL);
-    SDL_RenderPresent(renderer);
+void init_window() {
+    SDL_Init(SDL_INIT_VIDEO);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 2);
+    window = SDL_CreateWindow("STMRayTracer", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+        700, 700, SDL_WINDOW_OPENGL | SDL_WINDOW_ALLOW_HIGHDPI);
+    context = SDL_GL_CreateContext(window);
+    SDL_GL_SetSwapInterval(1);
+    gl3wInit();
+    ImGui::CreateContext();
+    ImGui::GetIO().IniFilename = nullptr;
+    ImGui_ImplSDL2_InitForOpenGL(window, context);
+    ImGui_ImplOpenGL3_Init("#version 150");
+    glGenTextures(1, &image);
+    glBindTexture(GL_TEXTURE_2D, image);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, texWidth, texHeight, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+}
+
+void update() {
+    glBindTexture(GL_TEXTURE_2D, image);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, texWidth, texHeight, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+    ImGui::GetBackgroundDrawList()->AddImage((ImTextureID)(intptr_t)image,
+        ImVec2(0,0), ImGui::GetIO().DisplaySize);
+    ImGui::Render();
+    int w, h;
+    SDL_GL_GetDrawableSize(window, &w, &h);
+    glViewport(0,0,w,h);
+    glClear(GL_COLOR_BUFFER_BIT);
+    ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+    SDL_GL_SwapWindow(window);
 }
 
 Hitable* random_scene() {
@@ -248,37 +279,40 @@ void render_row(Camera& cam, Hitable* world) {
 int main(int argc, char** argv)
 {
     const char* output = argc > 1 ? argv[1] : nullptr;
-    if (!output) {
-        SDL_Init(SDL_INIT_VIDEO);
-        window = SDL_CreateWindow("Render Test", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, texWidth, texHeight, SDL_WINDOW_SHOWN);
-        renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED);
-        s_texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STREAMING, texWidth, texHeight);
-    }
-    SDL_Event event;
-    Uint32 last_update = SDL_GetTicks();
-    bool running = true;
-
     int samples = argc > 3 ? atoi(argv[3]) : 100;
-    Scene scene = get_scene(argc > 2 ? atoi(argv[2]) : 0);
+    int id = argc > 2 ? atoi(argv[2]) : 0;
+    Scene scene = get_scene(id);
     Camera cam = scene.camera();
-    while (running && pass < samples) {
-        render_row(cam, scene.world);
-        if (!output && (SDL_GetTicks() - last_update >= 16 || row == 0)) {
-            while (SDL_PollEvent(&event)) {
-                if (quit(event)) running = false;
-            }
-            update();
-            last_update = SDL_GetTicks();
+    if (output) {
+        while (pass < samples) render_row(cam, scene.world);
+        return save_picture(output) ? 0 : 1;
+    }
+
+    init_window();
+    bool running = true;
+    while (running) {
+        SDL_Event event;
+        while (SDL_PollEvent(&event)) {
+            ImGui_ImplSDL2_ProcessEvent(&event);
+            if (quit(event)) running = false;
         }
+        ImGui_ImplOpenGL3_NewFrame();
+        ImGui_ImplSDL2_NewFrame(window);
+        ImGui::NewFrame();
+
+        Uint32 start = SDL_GetTicks();
+        while (pass < samples && SDL_GetTicks() - start < 14)
+            render_row(cam, scene.world);
+        ImGui::Begin("Render", nullptr, ImGuiWindowFlags_AlwaysAutoResize);
+        ImGui::Text("Samples  %d / %d", pass, samples);
+        ImGui::End();
+        update();
     }
-    if (output) return save_picture(output) ? 0 : 1;
-    while (running && SDL_WaitEvent(&event)) {
-        if (quit(event)) break;
-        if (event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_EXPOSED)
-            update();
-    }
-    SDL_DestroyTexture(s_texture);
-    SDL_DestroyRenderer(renderer);
+    glDeleteTextures(1, &image);
+    ImGui_ImplOpenGL3_Shutdown();
+    ImGui_ImplSDL2_Shutdown();
+    ImGui::DestroyContext();
+    SDL_GL_DeleteContext(context);
     SDL_DestroyWindow(window);
     SDL_Quit();
     return 0;
