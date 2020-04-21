@@ -225,6 +225,26 @@ Scene get_scene(int id) {
     return scene;
 }
 
+int pass = 0, row = 0;
+
+void render_row(Camera& cam, Hitable* world) {
+    for (int i = 0; i < texWidth; i++) {
+        float u = float(i + random_double()) / texWidth;
+        float v = float(texHeight - 1 - row + random_double()) / texHeight;
+        int index = texWidth * row + i;
+        if (pass == 0) accumulation[index] = vec3(0,0,0);
+        accumulation[index] += color(cam.get_ray(u,v), world, 0);
+        vec3 col = accumulation[index] / float(pass + 1);
+        for (int c = 0; c < 3; c++)
+            pixels[4*index + c] = (unsigned char)(255 * sqrt(ffmin(col[c], 1.0f)));
+        pixels[4*index + 3] = 255;
+    }
+    if (++row == texHeight) {
+        row = 0;
+        pass++;
+    }
+}
+
 int main(int argc, char** argv)
 {
     const char* output = argc > 1 ? argv[1] : nullptr;
@@ -238,44 +258,17 @@ int main(int argc, char** argv)
     Uint32 last_update = SDL_GetTicks();
     bool running = true;
 
-    int const xsize = texWidth, ysize = texHeight;
-    int const ns = 1;
-    int const nss = argc > 3 ? atoi(argv[3]) : 100;
-    uint8_t* p = pixels;
+    int samples = argc > 3 ? atoi(argv[3]) : 100;
     Scene scene = get_scene(argc > 2 ? atoi(argv[2]) : 0);
-    Hitable* world = scene.world;
     Camera cam = scene.camera();
-
-    for (int ii = 0; ii < nss && running; ii++)
-    {
-        for (int j = ysize - 1; j >= 0; j--) {
-            for (int i = 0; i < xsize; i++) {
-                vec3 col = vec3(0, 0, 0);
-                for (int s = 0; s < ns; s++)
-                {
-                    float u = float(i + random_double()) / float(xsize);
-                    float v = float(j + random_double()) / float(ysize);
-                    //ray r(origin, lower_left_corner +u*horizontal +v*vertical);
-                    ray r = cam.get_ray(u, v);
-                    vec3 _p = r.point_at_parameter(2.0);
-                    col += color(r, world,0);
-                }
-                int index = texWidth * (texHeight - 1 - j) + i;
-                if (ii == 0) accumulation[index] = vec3(0, 0, 0);
-                accumulation[index] += col / float(ns);
-                col = accumulation[index] / float(ii + 1);
-                for (int c = 0; c < 3; c++)
-                    p[4*index + c] = (unsigned char)(255 * sqrt(ffmin(col[c], 1.0f)));
-                p[4*index + 3] = 255;
+    while (running && pass < samples) {
+        render_row(cam, scene.world);
+        if (!output && (SDL_GetTicks() - last_update >= 16 || row == 0)) {
+            while (SDL_PollEvent(&event)) {
+                if (quit(event)) running = false;
             }
-            if (!output && (SDL_GetTicks() - last_update >= 16 || j == 0)) {
-                while (SDL_PollEvent(&event)) {
-                    if (quit(event)) running = false;
-                }
-                if (!running) break;
-                update();
-                last_update = SDL_GetTicks();
-            }
+            update();
+            last_update = SDL_GetTicks();
         }
     }
     if (output) return save_picture(output) ? 0 : 1;
