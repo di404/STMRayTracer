@@ -320,8 +320,22 @@ int main(int argc, char** argv)
                     restart();
                     paused = false;
                 }
-                ImGui::SliderInt("Samples", &samples, 1, 500);
-                ImGui::ProgressBar((pass + float(row)/texHeight) / samples, ImVec2(-1,0));
+                bool changed = ImGui::SliderFloat("FOV", &scene.fov, 10, 90, "%.1f");
+                float range = use_sky ? 1 : 100;
+                changed |= ImGui::SliderFloat("Aperture", &scene.aperture, 0, range, "%.2f");
+                changed |= ImGui::SliderFloat("Focus", &scene.focus, range, 16*range, "%.1f");
+                if (id == 3)
+                    changed |= ImGui::SliderFloat("Shutter", &scene.shutter, 0, 1, "%.2f");
+                if (changed) {
+                    cam = scene.camera();
+                    restart();
+                    paused = false;
+                }
+                if (ImGui::SliderInt("Samples", &samples, 1, 500) &&
+                    (pass > samples || (pass == samples && row))) restart();
+                char progress[32];
+                snprintf(progress, sizeof(progress), "%d / %d spp", pass, samples);
+                ImGui::ProgressBar((pass + float(row)/texHeight) / samples, ImVec2(-1,0), progress);
                 if (ImGui::Button(paused ? "Resume" : "Pause")) paused = !paused;
                 ImGui::SameLine();
                 if (ImGui::Button("Restart")) {
