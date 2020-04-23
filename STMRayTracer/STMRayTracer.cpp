@@ -276,6 +276,11 @@ void render_row(Camera& cam, Hitable* world) {
     }
 }
 
+void restart() {
+    pass = row = 0;
+    memset(pixels, 0, sizeof(pixels));
+}
+
 int main(int argc, char** argv)
 {
     const char* output = argc > 1 ? argv[1] : nullptr;
@@ -289,23 +294,47 @@ int main(int argc, char** argv)
     }
 
     init_window();
-    bool running = true;
+    bool running = true, visible = true, paused = false;
+    const char* names[] = {"Cornell spheres", "Cornell box", "Depth of field",
+                           "Motion blur", "Earth", "Random spheres", "Cornell smoke"};
     while (running) {
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
             ImGui_ImplSDL2_ProcessEvent(&event);
             if (quit(event)) running = false;
+            if (event.type == SDL_KEYDOWN && !event.key.repeat && event.key.keysym.sym == SDLK_TAB)
+                visible = !visible;
         }
         ImGui_ImplOpenGL3_NewFrame();
         ImGui_ImplSDL2_NewFrame(window);
         ImGui::NewFrame();
 
+        if (visible) {
+            ImGui::SetNextWindowPos(ImVec2(12,12), ImGuiCond_Once);
+            ImGui::SetNextWindowBgAlpha(.90f);
+            if (ImGui::Begin("Render", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+                ImGui::PushItemWidth(152);
+                if (ImGui::Combo("Scene", &id, names, IM_ARRAYSIZE(names))) {
+                    scene = get_scene(id);
+                    cam = scene.camera();
+                    restart();
+                    paused = false;
+                }
+                ImGui::SliderInt("Samples", &samples, 1, 500);
+                ImGui::ProgressBar((pass + float(row)/texHeight) / samples, ImVec2(-1,0));
+                if (ImGui::Button(paused ? "Resume" : "Pause")) paused = !paused;
+                ImGui::SameLine();
+                if (ImGui::Button("Restart")) {
+                    restart();
+                    paused = false;
+                }
+                ImGui::PopItemWidth();
+            }
+            ImGui::End();
+        }
         Uint32 start = SDL_GetTicks();
-        while (pass < samples && SDL_GetTicks() - start < 14)
+        while (!paused && pass < samples && SDL_GetTicks() - start < 14)
             render_row(cam, scene.world);
-        ImGui::Begin("Render", nullptr, ImGuiWindowFlags_AlwaysAutoResize);
-        ImGui::Text("Samples  %d / %d", pass, samples);
-        ImGui::End();
         update();
     }
     glDeleteTextures(1, &image);
