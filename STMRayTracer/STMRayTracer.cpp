@@ -117,6 +117,7 @@ void init_window() {
     SDL_GL_SetSwapInterval(1);
     gl3wInit();
     ImGui::CreateContext();
+    ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
     ImGui::GetIO().IniFilename = nullptr;
     ImGui_ImplSDL2_InitForOpenGL(window, context);
     ImGui_ImplOpenGL3_Init("#version 150");
@@ -304,7 +305,7 @@ int main(int argc, char** argv)
         while (SDL_PollEvent(&event)) {
             ImGui_ImplSDL2_ProcessEvent(&event);
             if (quit(event)) running = false;
-            if (event.type == SDL_KEYDOWN && !event.key.repeat && event.key.keysym.sym == SDLK_TAB)
+            if (event.type == SDL_KEYDOWN && !event.key.repeat && event.key.keysym.sym == SDLK_h)
                 visible = !visible;
         }
         ImGui_ImplOpenGL3_NewFrame();
