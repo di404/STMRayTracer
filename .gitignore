@@ -3,3 +3,4 @@ Debug/
 *.sln
 *.vcxproj*
 build/
+/render.png

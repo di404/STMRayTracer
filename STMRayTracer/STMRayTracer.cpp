@@ -285,7 +285,7 @@ int main(int argc, char** argv)
 {
     const char* output = argc > 1 ? argv[1] : nullptr;
     int samples = argc > 3 ? atoi(argv[3]) : 100;
-    int id = argc > 2 ? atoi(argv[2]) : 0;
+    int id = argc > 2 ? atoi(argv[2]) : (output ? 0 : 5);
     Scene scene = get_scene(id);
     Camera cam = scene.camera();
     if (output) {
@@ -295,6 +295,8 @@ int main(int argc, char** argv)
 
     init_window();
     bool running = true, visible = true, paused = false;
+    Uint32 saved_at = 0;
+    bool saved = false;
     const char* names[] = {"Cornell spheres", "Cornell box", "Depth of field",
                            "Motion blur", "Earth", "Random spheres", "Cornell smoke"};
     while (running) {
@@ -342,6 +344,13 @@ int main(int argc, char** argv)
                     restart();
                     paused = false;
                 }
+                ImGui::SameLine();
+                if (ImGui::Button("Save PNG")) {
+                    saved = save_picture("render.png");
+                    saved_at = SDL_GetTicks();
+                }
+                if (saved_at && SDL_GetTicks() - saved_at < 2000)
+                    ImGui::TextUnformatted(saved ? "Saved render.png" : "Save failed");
                 ImGui::PopItemWidth();
             }
             ImGui::End();
@@ -350,6 +359,7 @@ int main(int argc, char** argv)
         while (!paused && pass < samples && SDL_GetTicks() - start < 14)
             render_row(cam, scene.world);
         update();
+        if (paused || pass >= samples) SDL_Delay(20);
     }
     glDeleteTextures(1, &image);
     ImGui_ImplOpenGL3_Shutdown();
