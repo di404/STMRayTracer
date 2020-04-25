@@ -21,6 +21,7 @@
 #include"Texture.h"
 #include"Box.h"
 #include "Medium.h"
+#include "Knot.h"
 
 
 using namespace std;
@@ -240,12 +241,14 @@ struct Scene {
 };
 
 Scene get_scene(int id) {
-    if (id < 0 || id > 6) id = 0;
-    static Scene scenes[7];
+    if (id < 0 || id > 7) id = 0;
+    static Scene scenes[8];
     Scene& scene = scenes[id];
-    use_sky = id >= 2 && id <= 5;
+    use_sky = (id >= 2 && id <= 5) || id == 7;
     if (scene.world) return scene;
-    if (id == 5)
+    if (id == 7)
+        scene = {knot(), vec3(0,.45,12), vec3(0,.45,0), 36, 12, 0, 0};
+    else if (id == 5)
         scene = {random_scene(), vec3(6,2.6,9), vec3(0,.65,0), 36, 11, .12f, 0};
     else if (id == 4)
         scene = {earth(), vec3(0,2,8), vec3(0,1,0), 18, 8, 0, 0};
@@ -299,7 +302,7 @@ int main(int argc, char** argv)
     Uint32 saved_at = 0;
     bool saved = false;
     const char* names[] = {"Cornell spheres", "Cornell box", "Depth of field",
-                           "Motion blur", "Earth", "Random spheres", "Cornell smoke"};
+                           "Motion blur", "Earth", "Random spheres", "Cornell smoke", "Trefoil"};
     while (running) {
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
