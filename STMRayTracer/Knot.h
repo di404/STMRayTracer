@@ -7,7 +7,8 @@ vec3 trefoil(float t) {
 }
 
 Hitable* knot() {
-    const int rings = 144, sides = 16;
+    const int rings = 240, sides = 32;
+    vec3 normals[rings][sides];
     vec3 points[rings][sides];
     for (int i=0; i<rings; i++) {
         float t = 2*pi*i/rings;
@@ -17,6 +18,7 @@ Hitable* knot() {
         for (int j=0; j<sides; j++) {
             float angle = 2*pi*j/sides;
             vec3 n = cos(angle)*u + sin(angle)*v;
+            normals[i][j] = n;
             points[i][j] = trefoil(t) + .52f*n;
         }
     }
@@ -26,8 +28,10 @@ Hitable* knot() {
         int k = (i+1)%rings;
         for (int j=0; j<sides; j++) {
             int l = (j+1)%sides;
-            faces.push_back(new Triangle(points[i][j], points[i][l], points[k][j], chrome));
-            faces.push_back(new Triangle(points[i][l], points[k][l], points[k][j], chrome));
+            faces.push_back(new Triangle(points[i][j], points[i][l], points[k][j], chrome,
+                normals[i][j], normals[i][l], normals[k][j]));
+            faces.push_back(new Triangle(points[i][l], points[k][l], points[k][j], chrome,
+                normals[i][l], normals[k][l], normals[k][j]));
         }
     }
     return new bvh_node(faces.data(), faces.size(), 0, 1);

@@ -5,13 +5,20 @@ class Triangle : public Hitable {
 public:
     Triangle(vec3 a, vec3 b, vec3 c, Material* m)
         : origin(a), e1(b-a), e2(c-a), mat(m) {
-        normal = unit_vector(cross(e1, e2));
+        na = nb = nc = unit_vector(cross(e1, e2));
         vec3 lo, hi;
         for (int i=0; i<3; i++) {
             lo[i] = ffmin(a[i], ffmin(b[i], c[i])) - .0001f;
             hi[i] = ffmax(a[i], ffmax(b[i], c[i])) + .0001f;
         }
         bounds = aabb(lo, hi);
+    }
+
+    Triangle(vec3 a, vec3 b, vec3 c, Material* m, vec3 n0, vec3 n1, vec3 n2)
+        : Triangle(a,b,c,m) {
+        na = n0;
+        nb = n1;
+        nc = n2;
     }
 
     bool bounding_box(float, float, aabb& box) const {
@@ -35,12 +42,12 @@ public:
         rec.p = r.point_at_parameter(t);
         rec.u = u;
         rec.v = v;
-        rec.normal = normal;
+        rec.normal = unit_vector((1-u-v)*na + u*nb + v*nc);
         rec.mat_ptr = mat;
         return true;
     }
 
-    vec3 origin, e1, e2, normal;
+    vec3 origin, e1, e2, na, nb, nc;
     Material* mat;
     aabb bounds;
 };
