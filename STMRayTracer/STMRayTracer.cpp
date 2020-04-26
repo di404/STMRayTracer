@@ -22,12 +22,13 @@
 #include"Box.h"
 #include "Medium.h"
 #include "Knot.h"
+#include "Studio.h"
 
 
 using namespace std;
 
 
-bool use_sky = false;
+bool use_sky = false, use_studio = false;
 const float max_distance = 100000;
 
 SDL_Window* window;
@@ -81,6 +82,7 @@ vec3 color(const ray& r, Hitable* world, int depth) {
     //    return 0.5 * color(ray(rec.p, target - rec.p), world );
     //}
     else {
+        if (use_studio) return studio(unit_vector(r.direction()), depth == 0);
         if (!use_sky) return vec3(0,0,0);
         vec3 unit_dir = unit_vector(r.direction());
         float t = 0.5 * (unit_dir.y() + 1.0);
@@ -244,10 +246,11 @@ Scene get_scene(int id) {
     if (id < 0 || id > 7) id = 0;
     static Scene scenes[8];
     Scene& scene = scenes[id];
+    use_studio = id == 7;
     use_sky = (id >= 2 && id <= 5) || id == 7;
     if (scene.world) return scene;
     if (id == 7)
-        scene = {knot(), vec3(0,.45,12), vec3(0,.45,0), 36, 12, 0, 0};
+        scene = {knot(), vec3(0,-.38,12), vec3(0,-.38,0), 37, 12, 0, 0};
     else if (id == 5)
         scene = {random_scene(), vec3(6,2.6,9), vec3(0,.65,0), 36, 11, .12f, 0};
     else if (id == 4)
@@ -270,6 +273,7 @@ void render_row(Camera& cam, Hitable* world) {
         if (pass == 0) accumulation[index] = vec3(0,0,0);
         accumulation[index] += color(cam.get_ray(u,v), world, 0);
         vec3 col = accumulation[index] / float(pass + 1);
+        if (use_studio) col = col / (col + vec3(1,1,1));
         for (int c = 0; c < 3; c++)
             pixels[4*index + c] = (unsigned char)(255 * sqrt(ffmin(col[c], 1.0f)));
         pixels[4*index + 3] = 255;
