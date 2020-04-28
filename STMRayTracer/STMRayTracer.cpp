@@ -293,7 +293,8 @@ int main(int argc, char** argv)
 {
     const char* output = argc > 1 ? argv[1] : nullptr;
     int samples = argc > 3 ? atoi(argv[3]) : 100;
-    int id = argc > 2 ? atoi(argv[2]) : (output ? 0 : 5);
+    int id = argc > 2 ? atoi(argv[2]) : (output ? 0 : 7);
+    if (id == 7 && argc > 4) chrome.thickness = atof(argv[4]);
     Scene scene = get_scene(id);
     Camera cam = scene.camera();
     if (output) {
@@ -334,6 +335,11 @@ int main(int argc, char** argv)
                 float range = use_sky ? 1 : 100;
                 changed |= ImGui::SliderFloat("Aperture", &scene.aperture, 0, range, "%.2f");
                 changed |= ImGui::SliderFloat("Focus", &scene.focus, range, 16*range, "%.1f");
+                if (id == 7) {
+                    changed |= ImGui::SliderFloat("Film", &chrome.thickness, 0, 900, "%.0f nm");
+                    changed |= ImGui::SliderFloat("Fuzz", &chrome.fuzz, 0, .3f, "%.3f");
+                    changed |= ImGui::SliderFloat("Light", &light_angle, -180, 180, "%.0f deg");
+                }
                 if (id == 3)
                     changed |= ImGui::SliderFloat("Shutter", &scene.shutter, 0, 1, "%.2f");
                 if (changed) {
