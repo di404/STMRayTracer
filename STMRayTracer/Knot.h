@@ -2,6 +2,28 @@
 #include "Triangle.h"
 #include "material.h"
 
+class CoatedMetal : public Metal {
+public:
+    CoatedMetal() : Metal(vec3(.84,.89,.97), .015f) {}
+    float thickness = 430;
+
+    bool scatter(const ray& r, const hit_record& rec, vec3& attenuation, ray& next) const {
+        if (!Metal::scatter(r, rec, attenuation, next)) return false;
+        if (thickness == 0) return true;
+
+        // Approximate the film with three wavelengths, in nm.
+        float cosine = dot(unit_vector(r.direction()), rec.normal);
+        float index = 1.46f;
+        float path = 2 * thickness * sqrt(index*index - 1 + cosine*cosine);
+        float wavelengths[] = {650, 530, 460};
+        for (int i=0; i<3; i++)
+            attenuation[i] *= .57f + .43f*cos(2*pi*path/wavelengths[i]);
+        return true;
+    }
+};
+
+CoatedMetal chrome;
+
 vec3 trefoil(float t) {
     return vec3(sin(t) + 2*sin(2*t), cos(t) - 2*cos(2*t), -sin(3*t));
 }
@@ -22,15 +44,14 @@ Hitable* knot() {
             points[i][j] = trefoil(t) + .52f*n;
         }
     }
-    Material* chrome = new Metal(vec3(.84,.89,.97), 0);
     std::vector<Hitable*> faces;
     for (int i=0; i<rings; i++) {
         int k = (i+1)%rings;
         for (int j=0; j<sides; j++) {
             int l = (j+1)%sides;
-            faces.push_back(new Triangle(points[i][j], points[i][l], points[k][j], chrome,
+            faces.push_back(new Triangle(points[i][j], points[i][l], points[k][j], &chrome,
                 normals[i][j], normals[i][l], normals[k][j]));
-            faces.push_back(new Triangle(points[i][l], points[k][l], points[k][j], chrome,
+            faces.push_back(new Triangle(points[i][l], points[k][l], points[k][j], &chrome,
                 normals[i][l], normals[k][l], normals[k][j]));
         }
     }
