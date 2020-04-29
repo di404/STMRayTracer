@@ -303,6 +303,7 @@ int main(int argc, char** argv)
     }
 
     init_window();
+    float yaw = 0, pitch = 0;
     bool running = true, visible = true, paused = false;
     Uint32 saved_at = 0;
     bool saved = false;
@@ -320,12 +321,23 @@ int main(int argc, char** argv)
         ImGui_ImplSDL2_NewFrame(window);
         ImGui::NewFrame();
 
+        ImGuiIO& io = ImGui::GetIO();
+        bool orbit = id == 7 && !io.WantCaptureMouse && ImGui::IsMouseDragging(0);
+        if (orbit) {
+            yaw -= io.MouseDelta.x * .01f;
+            pitch = ffmax(-1.5f, ffmin(1.5f, pitch + io.MouseDelta.y * .01f));
+            scene.eye = scene.target + 12*vec3(sin(yaw)*cos(pitch), sin(pitch), cos(yaw)*cos(pitch));
+            cam = scene.camera();
+            restart();
+            paused = false;
+        }
         if (visible) {
             ImGui::SetNextWindowPos(ImVec2(12,12), ImGuiCond_Once);
             ImGui::SetNextWindowBgAlpha(.90f);
             if (ImGui::Begin("Render", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
                 ImGui::PushItemWidth(152);
                 if (ImGui::Combo("Scene", &id, names, IM_ARRAYSIZE(names))) {
+                    yaw = pitch = 0;
                     scene = get_scene(id);
                     cam = scene.camera();
                     restart();
@@ -336,6 +348,11 @@ int main(int argc, char** argv)
                 changed |= ImGui::SliderFloat("Aperture", &scene.aperture, 0, range, "%.2f");
                 changed |= ImGui::SliderFloat("Focus", &scene.focus, range, 16*range, "%.1f");
                 if (id == 7) {
+                    if (ImGui::Button("Front")) {
+                        yaw = pitch = 0;
+                        scene.eye = get_scene(id).eye;
+                        changed = true;
+                    }
                     changed |= ImGui::SliderFloat("Film", &chrome.thickness, 0, 900, "%.0f nm");
                     changed |= ImGui::SliderFloat("Fuzz", &chrome.fuzz, 0, .3f, "%.3f");
                     changed |= ImGui::SliderFloat("Light", &light_angle, -180, 180, "%.0f deg");
