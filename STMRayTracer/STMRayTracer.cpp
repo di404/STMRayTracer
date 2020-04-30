@@ -351,6 +351,7 @@ int main(int argc, char** argv)
         }
         if (visible) {
             ImGui::SetNextWindowPos(ImVec2(12,12), ImGuiCond_Once);
+            ImGui::SetNextWindowCollapsed(true, ImGuiCond_Once);
             ImGui::SetNextWindowBgAlpha(.90f);
             if (ImGui::Begin("Render", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
                 ImGui::PushItemWidth(152);
