@@ -5,7 +5,7 @@
 class CoatedMetal : public Metal {
 public:
     CoatedMetal() : Metal(vec3(.84,.89,.97), .015f) {}
-    float thickness = 430;
+    float thickness = 475;
 
     bool scatter(const ray& r, const hit_record& rec, vec3& attenuation, ray& next) const {
         if (!Metal::scatter(r, rec, attenuation, next)) return false;

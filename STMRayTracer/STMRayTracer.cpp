@@ -265,6 +265,26 @@ Scene get_scene(int id) {
 
 int pass = 0, row = 0;
 
+void display_pixel(int index, vec3 col) {
+    if (use_studio) col = col / (col + vec3(1,1,1));
+    for (int c = 0; c < 3; c++)
+        pixels[4*index + c] = (unsigned char)(255 * sqrt(ffmin(col[c], 1.0f)));
+    pixels[4*index + 3] = 255;
+}
+
+void preview(Camera& cam, Hitable* world) {
+    const int step = 5;
+    for (int y = 0; y < texHeight; y += step)
+        for (int x = 0; x < texWidth; x += step) {
+            float u = (x + .5f*step) / texWidth;
+            float v = 1 - (y + .5f*step) / texHeight;
+            vec3 col = color(cam.get_ray(u,v), world, 0);
+            for (int j=y; j<y+step && j<texHeight; ++j)
+                for (int i=x; i<x+step && i<texWidth; ++i)
+                    display_pixel(j*texWidth+i, col);
+        }
+}
+
 void render_row(Camera& cam, Hitable* world) {
     for (int i = 0; i < texWidth; i++) {
         float u = float(i + random_double()) / texWidth;
@@ -273,10 +293,7 @@ void render_row(Camera& cam, Hitable* world) {
         if (pass == 0) accumulation[index] = vec3(0,0,0);
         accumulation[index] += color(cam.get_ray(u,v), world, 0);
         vec3 col = accumulation[index] / float(pass + 1);
-        if (use_studio) col = col / (col + vec3(1,1,1));
-        for (int c = 0; c < 3; c++)
-            pixels[4*index + c] = (unsigned char)(255 * sqrt(ffmin(col[c], 1.0f)));
-        pixels[4*index + 3] = 255;
+        display_pixel(index, col);
     }
     if (++row == texHeight) {
         row = 0;
@@ -322,6 +339,7 @@ int main(int argc, char** argv)
         ImGui::NewFrame();
 
         ImGuiIO& io = ImGui::GetIO();
+        bool redraw = false;
         bool orbit = id == 7 && !io.WantCaptureMouse && ImGui::IsMouseDragging(0);
         if (orbit) {
             yaw -= io.MouseDelta.x * .01f;
@@ -339,6 +357,7 @@ int main(int argc, char** argv)
                 if (ImGui::Combo("Scene", &id, names, IM_ARRAYSIZE(names))) {
                     yaw = pitch = 0;
                     scene = get_scene(id);
+                    redraw = true;
                     cam = scene.camera();
                     restart();
                     paused = false;
@@ -360,6 +379,7 @@ int main(int argc, char** argv)
                 if (id == 3)
                     changed |= ImGui::SliderFloat("Shutter", &scene.shutter, 0, 1, "%.2f");
                 if (changed) {
+                    redraw = true;
                     cam = scene.camera();
                     restart();
                     paused = false;
@@ -385,6 +405,11 @@ int main(int argc, char** argv)
                 ImGui::PopItemWidth();
             }
             ImGui::End();
+        }
+        if (orbit || redraw) {
+            preview(cam, scene.world);
+            update();
+            continue;
         }
         Uint32 start = SDL_GetTicks();
         while (!paused && pass < samples && SDL_GetTicks() - start < 14)
