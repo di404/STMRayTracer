@@ -2,13 +2,14 @@ cmake_minimum_required(VERSION 3.14...3.17)
 project(STMRayTracer LANGUAGES C CXX)
 
 find_package(SDL2 CONFIG REQUIRED)
+find_package(Threads REQUIRED)
 
 add_executable(STMRayTracer STMRayTracer/STMRayTracer.cpp STMRayTracer/image.cpp)
 target_compile_features(STMRayTracer PRIVATE cxx_std_14)
 if(WIN32)
     target_link_libraries(STMRayTracer PRIVATE SDL2::SDL2main)
 endif()
-target_link_libraries(STMRayTracer PRIVATE SDL2::SDL2)
+target_link_libraries(STMRayTracer PRIVATE SDL2::SDL2 Threads::Threads)
 
 add_custom_command(TARGET STMRayTracer POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different

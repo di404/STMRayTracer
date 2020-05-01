@@ -8,6 +8,7 @@
 
 #include <vector>
 #include <chrono>
+#include <thread>
 #include<stdlib.h>
 #include"vec3.h"
 #include"ray.h"
@@ -286,7 +287,7 @@ void preview(Camera& cam, Hitable* world) {
         }
 }
 
-void render_row(Camera& cam, Hitable* world) {
+void render_row(Camera& cam, Hitable* world, int row) {
     for (int i = 0; i < texWidth; i++) {
         int index = texWidth * row + i;
         start_sample((unsigned long long)pass * texWidth * texHeight + index);
@@ -297,10 +298,22 @@ void render_row(Camera& cam, Hitable* world) {
         vec3 col = accumulation[index] / float(pass + 1);
         display_pixel(index, col);
     }
-    if (++row == texHeight) {
-        row = 0;
-        pass++;
+}
+
+int threads = std::max(1u, thread::hardware_concurrency());
+
+void render_pass(Camera& cam, Hitable* world) {
+    vector<thread> workers;
+    for (int i = 0; i < threads; i++) {
+        workers.emplace_back([&, i]() {
+            int begin = texHeight*i / threads;
+            int end = texHeight*(i+1) / threads;
+            for (int y = begin; y < end; y++)
+                render_row(cam, world, y);
+        });
     }
+    for (auto& worker : workers) worker.join();
+    pass++;
 }
 
 void restart() {
@@ -313,14 +326,18 @@ int main(int argc, char** argv)
     const char* output = argc > 1 ? argv[1] : nullptr;
     int samples = argc > 3 ? atoi(argv[3]) : 100;
     int id = argc > 2 ? atoi(argv[2]) : (output ? 0 : 7);
-    if (id == 7 && argc > 4) chrome.thickness = atof(argv[4]);
+    for (int i=4; i<argc; i++) {
+        if (string(argv[i]) == "--threads" && i+1 < argc)
+            threads = std::max(1, atoi(argv[++i]));
+        else if (id == 7 && i == 4) chrome.thickness = atof(argv[i]);
+    }
     Scene scene = get_scene(id);
     Camera cam = scene.camera();
     if (output) {
         auto start = chrono::steady_clock::now();
-        while (pass < samples) render_row(cam, scene.world);
+        while (pass < samples) render_pass(cam, scene.world);
         chrono::duration<double> elapsed = chrono::steady_clock::now() - start;
-        printf("scene %d, %d spp: %.3f s\n", id, samples, elapsed.count());
+        printf("scene %d, %d spp, %d threads: %.3f s\n", id, samples, threads, elapsed.count());
         return save_picture(output) ? 0 : 1;
     }
 
@@ -418,8 +435,10 @@ int main(int argc, char** argv)
             continue;
         }
         Uint32 start = SDL_GetTicks();
-        while (!paused && pass < samples && SDL_GetTicks() - start < 14)
-            render_row(cam, scene.world);
+        while (!paused && pass < samples && SDL_GetTicks() - start < 14) {
+            render_row(cam, scene.world, row++);
+            if (row == texHeight) { row = 0; pass++; }
+        }
         update();
         if (paused || pass >= samples) SDL_Delay(20);
     }
