@@ -7,6 +7,7 @@
 #include "imgui_impl_opengl3.h"
 
 #include <vector>
+#include <chrono>
 #include<stdlib.h>
 #include"vec3.h"
 #include"ray.h"
@@ -315,7 +316,10 @@ int main(int argc, char** argv)
     Scene scene = get_scene(id);
     Camera cam = scene.camera();
     if (output) {
+        auto start = chrono::steady_clock::now();
         while (pass < samples) render_row(cam, scene.world);
+        chrono::duration<double> elapsed = chrono::steady_clock::now() - start;
+        printf("scene %d, %d spp: %.3f s\n", id, samples, elapsed.count());
         return save_picture(output) ? 0 : 1;
     }
 
