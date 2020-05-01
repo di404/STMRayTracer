@@ -288,9 +288,10 @@ void preview(Camera& cam, Hitable* world) {
 
 void render_row(Camera& cam, Hitable* world) {
     for (int i = 0; i < texWidth; i++) {
+        int index = texWidth * row + i;
+        start_sample((unsigned long long)pass * texWidth * texHeight + index);
         float u = float(i + random_double()) / texWidth;
         float v = float(texHeight - 1 - row + random_double()) / texHeight;
-        int index = texWidth * row + i;
         if (pass == 0) accumulation[index] = vec3(0,0,0);
         accumulation[index] += color(cam.get_ray(u,v), world, 0);
         vec3 col = accumulation[index] / float(pass + 1);

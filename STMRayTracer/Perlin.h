@@ -8,7 +8,16 @@
 #define CRAND 0xB16
 #define ARAND 0x5DEECE66DLL
 
-static unsigned long long seed = 1;
+static thread_local unsigned long long seed = 1;
+
+void start_sample(unsigned long long sample) {
+    // SplitMix64: keep a pixel's path independent of worker order.
+    sample += 0x9e3779b97f4a7c15ULL;
+    sample = (sample ^ (sample >> 30)) * 0xbf58476d1ce4e5b9ULL;
+    sample = (sample ^ (sample >> 27)) * 0x94d049bb133111ebULL;
+    seed = sample ^ (sample >> 31);
+}
+
 double random_double(void)
 {
     seed = (ARAND * seed + CRAND) & 0xFFFFFFFFFFFFLL;
