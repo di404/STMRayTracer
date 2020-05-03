@@ -9,6 +9,7 @@
 #include <vector>
 #include <chrono>
 #include <thread>
+#include <atomic>
 #include<stdlib.h>
 #include"vec3.h"
 #include"ray.h"
@@ -287,8 +288,8 @@ void preview(Camera& cam, Hitable* world) {
         }
 }
 
-void render_row(Camera& cam, Hitable* world, int row) {
-    for (int i = 0; i < texWidth; i++) {
+void render_row(Camera& cam, Hitable* world, int row, int left = 0, int right = texWidth) {
+    for (int i = left; i < right; i++) {
         int index = texWidth * row + i;
         start_sample((unsigned long long)pass * texWidth * texHeight + index);
         float u = float(i + random_double()) / texWidth;
@@ -302,16 +303,25 @@ void render_row(Camera& cam, Hitable* world, int row) {
 
 int threads = std::max(1u, thread::hardware_concurrency());
 
+int tile_size = 16;
+
 void render_pass(Camera& cam, Hitable* world) {
+    int columns = (texWidth + tile_size - 1) / tile_size;
+    int rows = (texHeight + tile_size - 1) / tile_size;
+    atomic<int> next(0);
+    auto render = [&]() {
+        while (true) {
+            int tile = next++;
+            if (tile >= columns*rows) break;
+            int x = (tile % columns)*tile_size;
+            int y = (tile / columns)*tile_size;
+            for (int j=y; j<std::min(y+tile_size, texHeight); j++)
+                render_row(cam, world, j, x, std::min(x+tile_size, texWidth));
+        }
+    };
     vector<thread> workers;
-    for (int i = 0; i < threads; i++) {
-        workers.emplace_back([&, i]() {
-            int begin = texHeight*i / threads;
-            int end = texHeight*(i+1) / threads;
-            for (int y = begin; y < end; y++)
-                render_row(cam, world, y);
-        });
-    }
+    for (int i=1; i<threads; i++) workers.emplace_back(render);
+    render();
     for (auto& worker : workers) worker.join();
     pass++;
 }
@@ -329,6 +339,8 @@ int main(int argc, char** argv)
     for (int i=4; i<argc; i++) {
         if (string(argv[i]) == "--threads" && i+1 < argc)
             threads = std::max(1, atoi(argv[++i]));
+        else if (string(argv[i]) == "--tile" && i+1 < argc)
+            tile_size = std::max(1, atoi(argv[++i]));
         else if (id == 7 && i == 4) chrome.thickness = atof(argv[i]);
     }
     Scene scene = get_scene(id);
@@ -337,7 +349,7 @@ int main(int argc, char** argv)
         auto start = chrono::steady_clock::now();
         while (pass < samples) render_pass(cam, scene.world);
         chrono::duration<double> elapsed = chrono::steady_clock::now() - start;
-        printf("scene %d, %d spp, %d threads: %.3f s\n", id, samples, threads, elapsed.count());
+        printf("scene %d, %d spp, %d threads, tile %d: %.3f s\n", id, samples, threads, tile_size, elapsed.count());
         return save_picture(output) ? 0 : 1;
     }
 
