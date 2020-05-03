@@ -266,7 +266,8 @@ Scene get_scene(int id) {
     return scene;
 }
 
-int pass = 0, row = 0;
+int pass = 0, completed_tiles = 0;
+double render_seconds = 0;
 
 void display_pixel(int index, vec3 col) {
     if (use_studio) col = col / (col + vec3(1,1,1));
@@ -288,7 +289,7 @@ void preview(Camera& cam, Hitable* world) {
         }
 }
 
-void render_row(Camera& cam, Hitable* world, int row, int left = 0, int right = texWidth) {
+void render_row(Camera& cam, Hitable* world, int row, int left, int right) {
     for (int i = left; i < right; i++) {
         int index = texWidth * row + i;
         start_sample((unsigned long long)pass * texWidth * texHeight + index);
@@ -305,29 +306,41 @@ int threads = std::max(1u, thread::hardware_concurrency());
 
 int tile_size = 16;
 
-void render_pass(Camera& cam, Hitable* world) {
+int tile_count() {
+    return ((texWidth+tile_size-1)/tile_size) * ((texHeight+tile_size-1)/tile_size);
+}
+
+void render_tiles(Camera& cam, Hitable* world, bool interactive) {
+    auto start = chrono::steady_clock::now();
+    auto deadline = start + chrono::milliseconds(14);
     int columns = (texWidth + tile_size - 1) / tile_size;
-    int rows = (texHeight + tile_size - 1) / tile_size;
-    atomic<int> next(0);
+    int count = tile_count();
+    atomic<int> next(completed_tiles);
     auto render = [&]() {
-        while (true) {
+        do {
             int tile = next++;
-            if (tile >= columns*rows) break;
+            if (tile >= count) break;
             int x = (tile % columns)*tile_size;
             int y = (tile / columns)*tile_size;
             for (int j=y; j<std::min(y+tile_size, texHeight); j++)
                 render_row(cam, world, j, x, std::min(x+tile_size, texWidth));
-        }
+        } while (!interactive || chrono::steady_clock::now() < deadline);
     };
     vector<thread> workers;
     for (int i=1; i<threads; i++) workers.emplace_back(render);
     render();
     for (auto& worker : workers) worker.join();
-    pass++;
+    completed_tiles = next.load();
+    if (completed_tiles >= count) {
+        completed_tiles = 0;
+        pass++;
+    }
+    render_seconds += chrono::duration<double>(chrono::steady_clock::now() - start).count();
 }
 
 void restart() {
-    pass = row = 0;
+    pass = completed_tiles = 0;
+    render_seconds = 0;
     memset(pixels, 0, sizeof(pixels));
 }
 
@@ -346,10 +359,8 @@ int main(int argc, char** argv)
     Scene scene = get_scene(id);
     Camera cam = scene.camera();
     if (output) {
-        auto start = chrono::steady_clock::now();
-        while (pass < samples) render_pass(cam, scene.world);
-        chrono::duration<double> elapsed = chrono::steady_clock::now() - start;
-        printf("scene %d, %d spp, %d threads, tile %d: %.3f s\n", id, samples, threads, tile_size, elapsed.count());
+        while (pass < samples) render_tiles(cam, scene.world, false);
+        printf("scene %d, %d spp, %d threads, tile %d: %.3f s\n", id, samples, threads, tile_size, render_seconds);
         return save_picture(output) ? 0 : 1;
     }
 
@@ -420,10 +431,10 @@ int main(int argc, char** argv)
                     paused = false;
                 }
                 if (ImGui::SliderInt("Samples", &samples, 1, 500) &&
-                    (pass > samples || (pass == samples && row))) restart();
+                    (pass > samples || (pass == samples && completed_tiles))) restart();
                 char progress[32];
                 snprintf(progress, sizeof(progress), "%d / %d spp", pass, samples);
-                ImGui::ProgressBar((pass + float(row)/texHeight) / samples, ImVec2(-1,0), progress);
+                ImGui::ProgressBar((pass + float(completed_tiles)/tile_count()) / samples, ImVec2(-1,0), progress);
                 if (ImGui::Button(paused ? "Resume" : "Pause")) paused = !paused;
                 ImGui::SameLine();
                 if (ImGui::Button("Restart")) {
@@ -446,11 +457,8 @@ int main(int argc, char** argv)
             update();
             continue;
         }
-        Uint32 start = SDL_GetTicks();
-        while (!paused && pass < samples && SDL_GetTicks() - start < 14) {
-            render_row(cam, scene.world, row++);
-            if (row == texHeight) { row = 0; pass++; }
-        }
+        if (!paused && pass < samples)
+            render_tiles(cam, scene.world, true);
         update();
         if (paused || pass >= samples) SDL_Delay(20);
     }
