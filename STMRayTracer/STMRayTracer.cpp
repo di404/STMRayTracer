@@ -276,17 +276,33 @@ void display_pixel(int index, vec3 col) {
     pixels[4*index + 3] = 255;
 }
 
+const int cpu_threads = std::max(1u, thread::hardware_concurrency());
+int threads = cpu_threads;
+
+template<class Job>
+void run_workers(Job job) {
+    vector<thread> workers;
+    for (int i=1; i<threads; i++) workers.emplace_back(job);
+    job();
+    for (auto& worker : workers) worker.join();
+}
+
 void preview(Camera& cam, Hitable* world) {
     const int step = 5;
-    for (int y = 0; y < texHeight; y += step)
-        for (int x = 0; x < texWidth; x += step) {
-            float u = (x + .5f*step) / texWidth;
-            float v = 1 - (y + .5f*step) / texHeight;
-            vec3 col = color(cam.get_ray(u,v), world, 0);
-            for (int j=y; j<y+step && j<texHeight; ++j)
-                for (int i=x; i<x+step && i<texWidth; ++i)
-                    display_pixel(j*texWidth+i, col);
+    atomic<int> next(0);
+    run_workers([&]() {
+        for (int y = next.fetch_add(step); y < texHeight; y = next.fetch_add(step)) {
+            for (int x = 0; x < texWidth; x += step) {
+                start_sample(y*texWidth + x);
+                float u = (x + .5f*step) / texWidth;
+                float v = 1 - (y + .5f*step) / texHeight;
+                vec3 col = color(cam.get_ray(u,v), world, 0);
+                for (int j=y; j<y+step && j<texHeight; ++j)
+                    for (int i=x; i<x+step && i<texWidth; ++i)
+                        display_pixel(j*texWidth+i, col);
+            }
         }
+    });
 }
 
 void render_row(Camera& cam, Hitable* world, int row, int left, int right) {
@@ -301,9 +317,6 @@ void render_row(Camera& cam, Hitable* world, int row, int left, int right) {
         display_pixel(index, col);
     }
 }
-
-const int cpu_threads = std::max(1u, thread::hardware_concurrency());
-int threads = cpu_threads;
 
 int tile_size = 16;
 
@@ -327,10 +340,7 @@ void render_tiles(Camera& cam, Hitable* world, bool interactive) {
                 render_row(cam, world, j, x, std::min(x+tile_size, texWidth));
         } while (!interactive || chrono::steady_clock::now() < deadline);
     };
-    vector<thread> workers;
-    for (int i=1; i<threads; i++) workers.emplace_back(render);
-    render();
-    for (auto& worker : workers) worker.join();
+    run_workers(render);
     completed_tiles = next.load();
     if (completed_tiles >= count) {
         completed_tiles = 0;
