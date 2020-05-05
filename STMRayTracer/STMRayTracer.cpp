@@ -302,7 +302,8 @@ void render_row(Camera& cam, Hitable* world, int row, int left, int right) {
     }
 }
 
-int threads = std::max(1u, thread::hardware_concurrency());
+const int cpu_threads = std::max(1u, thread::hardware_concurrency());
+int threads = cpu_threads;
 
 int tile_size = 16;
 
@@ -351,9 +352,9 @@ int main(int argc, char** argv)
     int id = argc > 2 ? atoi(argv[2]) : (output ? 0 : 7);
     for (int i=4; i<argc; i++) {
         if (string(argv[i]) == "--threads" && i+1 < argc)
-            threads = std::max(1, atoi(argv[++i]));
+            threads = std::min(cpu_threads, std::max(1, atoi(argv[++i])));
         else if (string(argv[i]) == "--tile" && i+1 < argc)
-            tile_size = std::max(1, atoi(argv[++i]));
+            tile_size = std::min(texWidth, std::max(1, atoi(argv[++i])));
         else if (id == 7 && i == 4) chrome.thickness = atof(argv[i]);
     }
     Scene scene = get_scene(id);
@@ -365,6 +366,7 @@ int main(int argc, char** argv)
     }
 
     init_window();
+    int tile_index = 1;
     float yaw = 0, pitch = 0;
     bool running = true, visible = true, paused = false;
     Uint32 saved_at = 0;
@@ -432,6 +434,13 @@ int main(int argc, char** argv)
                 }
                 if (ImGui::SliderInt("Samples", &samples, 1, 500) &&
                     (pass > samples || (pass == samples && completed_tiles))) restart();
+                ImGui::SliderInt("Threads", &threads, 1, cpu_threads);
+                const char* sizes[] = {"8 x 8", "16 x 16", "32 x 32", "64 x 64"};
+                if (ImGui::Combo("Tile", &tile_index, sizes, IM_ARRAYSIZE(sizes))) {
+                    tile_size = 8 << tile_index;
+                    restart();
+                }
+                ImGui::Text("Render time  %.2f s", render_seconds);
                 char progress[32];
                 snprintf(progress, sizeof(progress), "%d / %d spp", pass, samples);
                 ImGui::ProgressBar((pass + float(completed_tiles)/tile_count()) / samples, ImVec2(-1,0), progress);
