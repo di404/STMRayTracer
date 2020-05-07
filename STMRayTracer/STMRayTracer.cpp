@@ -26,6 +26,7 @@
 #include "Medium.h"
 #include "Knot.h"
 #include "Studio.h"
+#include "PBR.h"
 
 
 using namespace std;
@@ -233,6 +234,15 @@ Hitable* earth() {
     return new sphere(vec3(0,1,0), 1, new Lambertian(new image_texture(path.c_str())));
 }
 
+Hitable* material_balls() {
+    Hitable* list[5];
+    for (int i=0; i<5; i++) {
+        Material* m = new PBR(vec3(.95,.45,.14), i/4.f);
+        list[i] = new sphere(vec3((i-2)*2.25,0,0),1,m);
+    }
+    return new bvh_node(list,5,0,1);
+}
+
 struct Scene {
     Hitable* world = nullptr;
     vec3 eye, target;
@@ -246,13 +256,15 @@ struct Scene {
 };
 
 Scene get_scene(int id) {
-    if (id < 0 || id > 7) id = 0;
-    static Scene scenes[8];
+    if (id < 0 || id > 8) id = 0;
+    static Scene scenes[9];
     Scene& scene = scenes[id];
-    use_studio = id == 7;
-    use_sky = (id >= 2 && id <= 5) || id == 7;
+    use_studio = id == 7 || id == 8;
+    use_sky = (id >= 2 && id <= 5) || use_studio;
     if (scene.world) return scene;
-    if (id == 7)
+    if (id == 8)
+        scene = {material_balls(), vec3(0,0,22), vec3(0,0,0), 30, 22, 0, 0};
+    else if (id == 7)
         scene = {knot(), vec3(0,-.38,12), vec3(0,-.38,0), 37, 12, 0, 0};
     else if (id == 5)
         scene = {random_scene(), vec3(6,2.6,9), vec3(0,.65,0), 36, 11, .12f, 0};
@@ -382,7 +394,7 @@ int main(int argc, char** argv)
     Uint32 saved_at = 0;
     bool saved = false;
     const char* names[] = {"Cornell spheres", "Cornell box", "Depth of field",
-                           "Motion blur", "Earth", "Random spheres", "Cornell smoke", "Trefoil"};
+                           "Motion blur", "Earth", "Random spheres", "Cornell smoke", "Trefoil", "PBR"};
     while (running) {
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
