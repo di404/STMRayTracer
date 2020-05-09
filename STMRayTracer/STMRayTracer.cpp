@@ -237,7 +237,7 @@ Hitable* earth() {
 Hitable* material_balls() {
     Hitable* list[5];
     for (int i=0; i<5; i++) {
-        Material* m = new PBR(vec3(.95,.45,.14), i/4.f);
+        Material* m = new PBR(vec3(.95,.45,.14), .32f, i/4.f);
         list[i] = new sphere(vec3((i-2)*2.25,0,0),1,m);
     }
     return new bvh_node(list,5,0,1);
