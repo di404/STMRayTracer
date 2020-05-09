@@ -235,12 +235,16 @@ Hitable* earth() {
 }
 
 Hitable* material_balls() {
-    Hitable* list[5];
-    for (int i=0; i<5; i++) {
-        Material* m = new PBR(vec3(.95,.45,.14), .32f, i/4.f);
-        list[i] = new sphere(vec3((i-2)*2.25,0,0),1,m);
+    Hitable* list[25];
+    int count = 0;
+    for (int row=0; row<5; row++) {
+        for (int col=0; col<5; col++) {
+            Material* m = new PBR(vec3(.93,.21,.065), col/4.f, row/4.f);
+            vec3 center((col-2)*2.25, (2-row)*2.25, 0);
+            list[count++] = new sphere(center,1,m);
+        }
     }
-    return new bvh_node(list,5,0,1);
+    return new bvh_node(list,count,0,1);
 }
 
 struct Scene {
@@ -371,7 +375,7 @@ int main(int argc, char** argv)
 {
     const char* output = argc > 1 ? argv[1] : nullptr;
     int samples = argc > 3 ? atoi(argv[3]) : 100;
-    int id = argc > 2 ? atoi(argv[2]) : (output ? 0 : 7);
+    int id = argc > 2 ? atoi(argv[2]) : (output ? 0 : 8);
     for (int i=4; i<argc; i++) {
         if (string(argv[i]) == "--threads" && i+1 < argc)
             threads = std::min(cpu_threads, std::max(1, atoi(argv[++i])));
@@ -394,7 +398,7 @@ int main(int argc, char** argv)
     Uint32 saved_at = 0;
     bool saved = false;
     const char* names[] = {"Cornell spheres", "Cornell box", "Depth of field",
-                           "Motion blur", "Earth", "Random spheres", "Cornell smoke", "Trefoil", "PBR"};
+                           "Motion blur", "Earth", "Random spheres", "Cornell smoke", "Trefoil", "PBR spheres"};
     while (running) {
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
