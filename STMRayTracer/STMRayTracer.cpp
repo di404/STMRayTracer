@@ -234,14 +234,18 @@ Hitable* earth() {
     return new sphere(vec3(0,1,0), 1, new Lambertian(new image_texture(path.c_str())));
 }
 
+PBR sample_ball(vec3(.93,.21,.065), .24f, .85f);
+PBR* swatches[25];
+
 Hitable* material_balls() {
     Hitable* list[25];
     int count = 0;
     for (int row=0; row<5; row++) {
         for (int col=0; col<5; col++) {
-            Material* m = new PBR(vec3(.93,.21,.065), col/4.f, row/4.f);
+            swatches[count] = new PBR(sample_ball.base, col/4.f, row/4.f);
             vec3 center((col-2)*2.25, (2-row)*2.25, 0);
-            list[count++] = new sphere(center,1,m);
+            list[count] = new sphere(center,1,swatches[count]);
+            count++;
         }
     }
     return new bvh_node(list,count,0,1);
@@ -260,13 +264,15 @@ struct Scene {
 };
 
 Scene get_scene(int id) {
-    if (id < 0 || id > 8) id = 0;
-    static Scene scenes[9];
+    if (id < 0 || id > 9) id = 0;
+    static Scene scenes[10];
     Scene& scene = scenes[id];
-    use_studio = id == 7 || id == 8;
+    use_studio = id >= 7;
     use_sky = (id >= 2 && id <= 5) || use_studio;
     if (scene.world) return scene;
-    if (id == 8)
+    if (id == 9)
+        scene = {new sphere(vec3(0,0,0),1,&sample_ball), vec3(0,0,4), vec3(0,0,0), 35, 4, 0, 0};
+    else if (id == 8)
         scene = {material_balls(), vec3(0,0,22), vec3(0,0,0), 30, 22, 0, 0};
     else if (id == 7)
         scene = {knot(), vec3(0,-.38,12), vec3(0,-.38,0), 37, 12, 0, 0};
@@ -398,7 +404,7 @@ int main(int argc, char** argv)
     Uint32 saved_at = 0;
     bool saved = false;
     const char* names[] = {"Cornell spheres", "Cornell box", "Depth of field",
-                           "Motion blur", "Earth", "Random spheres", "Cornell smoke", "Trefoil", "PBR spheres"};
+                           "Motion blur", "Earth", "Random spheres", "Cornell smoke", "Trefoil", "PBR spheres", "PBR single"};
     while (running) {
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
@@ -448,8 +454,20 @@ int main(int argc, char** argv)
                     }
                     changed |= ImGui::SliderFloat("Film", &chrome.thickness, 0, 900, "%.0f nm");
                     changed |= ImGui::SliderFloat("Fuzz", &chrome.fuzz, 0, .3f, "%.3f");
-                    changed |= ImGui::SliderFloat("Light", &light_angle, -180, 180, "%.0f deg");
                 }
+                if (id == 8 || id == 9) {
+                    if (ImGui::ColorEdit3("Base color", sample_ball.base.e)) {
+                        for (PBR* m : swatches)
+                            if (m) m->base = sample_ball.base;
+                        changed = true;
+                    }
+                }
+                if (id == 9) {
+                    changed |= ImGui::SliderFloat("Roughness", &sample_ball.roughness, 0, 1, "%.2f");
+                    changed |= ImGui::SliderFloat("Metallic", &sample_ball.metallic, 0, 1, "%.2f");
+                }
+                if (use_studio)
+                    changed |= ImGui::SliderFloat("Light", &light_angle, -180, 180, "%.0f deg");
                 if (id == 3)
                     changed |= ImGui::SliderFloat("Shutter", &scene.shutter, 0, 1, "%.2f");
                 if (changed) {
