@@ -13,7 +13,9 @@ target_link_libraries(STMRayTracer PRIVATE SDL2::SDL2 Threads::Threads)
 
 add_custom_command(TARGET STMRayTracer POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
-    "${CMAKE_CURRENT_SOURCE_DIR}/STMRayTracer/earth.jpg" "$<TARGET_FILE_DIR:STMRayTracer>/earth.jpg")
+    "${CMAKE_CURRENT_SOURCE_DIR}/STMRayTracer/earth.jpg"
+    "${CMAKE_CURRENT_SOURCE_DIR}/STMRayTracer/photo_studio_01_1k.hdr"
+    "$<TARGET_FILE_DIR:STMRayTracer>")
 
 include(FetchContent)
 FetchContent_Declare(imgui

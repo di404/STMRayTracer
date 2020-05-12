@@ -1,1 +1,6 @@
 earth.jpg — https://github.com/RayTracing/raytracing.github.io/blob/release/images/earthmap.jpg
+
+photo_studio_01_1k.hdr — Photo Studio 01 by Sergej Majboroda, Poly Haven
+https://polyhaven.com/a/photo_studio_01
+https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/photo_studio_01_1k.hdr
+CC0 1.0 — https://creativecommons.org/publicdomain/zero/1.0/
