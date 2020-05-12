@@ -86,7 +86,7 @@ vec3 color(const ray& r, Hitable* world, int depth) {
     //    return 0.5 * color(ray(rec.p, target - rec.p), world );
     //}
     else {
-        if (use_studio) return studio(unit_vector(r.direction()), depth == 0);
+        if (use_studio) return studio.sample(unit_vector(r.direction()));
         if (!use_sky) return vec3(0,0,0);
         vec3 unit_dir = unit_vector(r.direction());
         float t = 0.5 * (unit_dir.y() + 1.0);
@@ -269,6 +269,11 @@ Scene get_scene(int id) {
     Scene& scene = scenes[id];
     use_studio = id >= 7;
     use_sky = (id >= 2 && id <= 5) || use_studio;
+    if (use_studio && !studio.data) {
+        char* base = SDL_GetBasePath();
+        studio.load((string(base) + "photo_studio_01_1k.hdr").c_str());
+        SDL_free(base);
+    }
     if (scene.world) return scene;
     if (id == 9)
         scene = {new sphere(vec3(0,0,0),1,&sample_ball), vec3(0,0,4), vec3(0,0,0), 35, 4, 0, 0};
