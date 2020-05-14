@@ -1,5 +1,6 @@
 #pragma once
 #include "material.h"
+#include "Studio.h"
 
 class PBR : public Material {
 public:
@@ -33,28 +34,42 @@ public:
         float nv = dot(n,v);
         if (nv <= 0) return false;
         float specular = .25f + .75f*metallic;
-        if (random_double() >= specular) {
-            // A uniform point on the sphere shifted by n gives a cosine weighted direction.
-            vec3 l = unit_vector(n + unit_vector(random_in_unit_sphere()));
-            vec3 h = unit_vector(v+l);
-            vec3 diffuse = (vec3(1,1,1)-fresnel(dot(v,h)))*base*(1-metallic);
-            attenuation = diffuse/(1-specular);
-            scattered = ray(rec.p,l,in.time());
+        bool gloss = random_double() < specular;
+        float alpha = roughness*roughness;
+        float env = studio.data ? (gloss ? .5f*roughness : .5f) : 0;
+        vec3 l;
+        if (random_double() < env)
+            l = studio.direction();
+        else if (gloss)
+            l = reflect(-v,sample_ggx(n,alpha));
+        else
+            l = unit_vector(n + unit_vector(random_in_unit_sphere()));
+
+        float nl = dot(n,l);
+        if (nl <= 0) return false;
+        scattered = ray(rec.p,l,in.time());
+        if (gloss && roughness == 0) {
+            attenuation = fresnel(nv)/specular;
             return true;
         }
 
-        float alpha = roughness*roughness;
-        vec3 h = sample_ggx(n,alpha);
+        vec3 h = unit_vector(v+l);
         float vh = dot(v,h);
-        vec3 l = reflect(-v,h);
-        float nl = dot(n,l);
-        if (vh <= 0 || nl <= 0) return false;
-
         vec3 f = fresnel(vh);
-        float g = smith(nv,alpha)*smith(nl,alpha);
-        // Sampling h with D(h) * dot(n,h) cancels D in the BRDF.
-        attenuation = f * (g*vh/(specular*nv*dot(n,h)));
-        scattered = ray(rec.p,l,in.time());
+        float light_pdf = env > 0 ? studio.pdf(l) : 0;
+        if (gloss) {
+            float nh = ffmin(1,dot(n,h));
+            float k = (1-nh*nh) + alpha*alpha*nh*nh;
+            float d = alpha*alpha/(pi*k*k);
+            float g = smith(nv,alpha)*smith(nl,alpha);
+            float pdf = (1-env)*d*nh/(4*vh) + env*light_pdf;
+            attenuation = f * (d*g/(4*nv*pdf*specular));
+        } else {
+            float cosine_pdf = nl/pi;
+            float pdf = (1-env)*cosine_pdf + env*light_pdf;
+            vec3 diffuse = (vec3(1,1,1)-f)*base*(1-metallic);
+            attenuation = diffuse * (cosine_pdf/(pdf*(1-specular)));
+        }
         return true;
     }
 };
