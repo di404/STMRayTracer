@@ -392,6 +392,8 @@ int main(int argc, char** argv)
             threads = std::min(cpu_threads, std::max(1, atoi(argv[++i])));
         else if (string(argv[i]) == "--tile" && i+1 < argc)
             tile_size = std::min(texWidth, std::max(1, atoi(argv[++i])));
+        else if (string(argv[i]) == "--rotate" && i+1 < argc)
+            light_angle = atof(argv[++i]);
         else if (id == 7 && i == 4) chrome.thickness = atof(argv[i]);
     }
     Scene scene = get_scene(id);
@@ -472,7 +474,7 @@ int main(int argc, char** argv)
                     changed |= ImGui::SliderFloat("Metallic", &sample_ball.metallic, 0, 1, "%.2f");
                 }
                 if (use_studio)
-                    changed |= ImGui::SliderFloat("Light", &light_angle, -180, 180, "%.0f deg");
+                    changed |= ImGui::SliderFloat("HDRI", &light_angle, -180, 180, "%.0f deg");
                 if (id == 3)
                     changed |= ImGui::SliderFloat("Shutter", &scene.shutter, 0, 1, "%.2f");
                 if (changed) {

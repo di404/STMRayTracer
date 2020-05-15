@@ -4,7 +4,7 @@
 #include "vec3.h"
 #include "stb_image.h"
 
-float light_angle = 0;
+float light_angle = 20;
 
 struct Environment {
     int width, height;
