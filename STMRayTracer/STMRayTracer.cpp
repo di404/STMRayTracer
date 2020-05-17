@@ -27,6 +27,7 @@
 #include "Knot.h"
 #include "Studio.h"
 #include "PBR.h"
+#include "Obj.h"
 
 
 using namespace std;
@@ -263,9 +264,12 @@ struct Scene {
     }
 };
 
+PBR pottery(vec3(.085,.36,.39), .22f, .35f);
+Hitable* model = nullptr;
+
 Scene get_scene(int id) {
-    if (id < 0 || id > 9) id = 0;
-    static Scene scenes[10];
+    if (id < 0 || id > 10) id = 0;
+    static Scene scenes[11];
     Scene& scene = scenes[id];
     use_studio = id >= 7;
     use_sky = (id >= 2 && id <= 5) || use_studio;
@@ -273,6 +277,14 @@ Scene get_scene(int id) {
         char* base = SDL_GetBasePath();
         studio.load((string(base) + "photo_studio_01_1k.hdr").c_str());
         SDL_free(base);
+    }
+    if (id == 10) {
+        if (!model) {
+            char* base = SDL_GetBasePath();
+            model = load_obj((string(base)+"teapot.obj").c_str(), &pottery);
+            SDL_free(base);
+        }
+        return {model, vec3(0,1,4), vec3(0,0,0), 31, sqrt(17.f), 0, 0};
     }
     if (scene.world) return scene;
     if (id == 9)
@@ -386,7 +398,7 @@ int main(int argc, char** argv)
 {
     const char* output = argc > 1 ? argv[1] : nullptr;
     int samples = argc > 3 ? atoi(argv[3]) : 100;
-    int id = argc > 2 ? atoi(argv[2]) : (output ? 0 : 8);
+    int id = argc > 2 ? atoi(argv[2]) : (output ? 0 : 10);
     for (int i=4; i<argc; i++) {
         if (string(argv[i]) == "--threads" && i+1 < argc)
             threads = std::min(cpu_threads, std::max(1, atoi(argv[++i])));
@@ -397,6 +409,7 @@ int main(int argc, char** argv)
         else if (id == 7 && i == 4) chrome.thickness = atof(argv[i]);
     }
     Scene scene = get_scene(id);
+    if (!scene.world) return 1;
     Camera cam = scene.camera();
     if (output) {
         while (pass < samples) render_tiles(cam, scene.world, false);
@@ -411,7 +424,7 @@ int main(int argc, char** argv)
     Uint32 saved_at = 0;
     bool saved = false;
     const char* names[] = {"Cornell spheres", "Cornell box", "Depth of field",
-                           "Motion blur", "Earth", "Random spheres", "Cornell smoke", "Trefoil", "PBR spheres", "PBR single"};
+                           "Motion blur", "Earth", "Random spheres", "Cornell smoke", "Trefoil", "PBR spheres", "PBR single", "OBJ"};
     while (running) {
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
