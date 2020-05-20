@@ -265,7 +265,7 @@ struct Scene {
 };
 
 PBR pottery(vec3(.085,.36,.39), .22f, .35f);
-Hitable* model = nullptr;
+unique_ptr<ObjMesh> model;
 
 Scene get_scene(int id) {
     if (id < 0 || id > 10) id = 0;
@@ -284,7 +284,7 @@ Scene get_scene(int id) {
             model = load_obj((string(base)+"teapot.obj").c_str(), &pottery);
             SDL_free(base);
         }
-        return {model, vec3(0,1,4), vec3(0,0,0), 31, sqrt(17.f), 0, 0};
+        return {model.get(), vec3(0,1,4), vec3(0,0,0), 31, sqrt(17.f), 0, 0};
     }
     if (scene.world) return scene;
     if (id == 9)
@@ -406,6 +406,14 @@ int main(int argc, char** argv)
             tile_size = std::min(texWidth, std::max(1, atoi(argv[++i])));
         else if (string(argv[i]) == "--rotate" && i+1 < argc)
             light_angle = atof(argv[++i]);
+        else if (string(argv[i]) == "--obj" && i+1 < argc) {
+            model = load_obj(argv[++i], &pottery);
+            if (!model) {
+                fprintf(stderr, "Cannot load OBJ: %s\n", argv[i]);
+                return 1;
+            }
+            id = 10;
+        }
         else if (id == 7 && i == 4) chrome.thickness = atof(argv[i]);
     }
     Scene scene = get_scene(id);

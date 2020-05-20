@@ -19,6 +19,7 @@ struct hit_record {
 class Hitable {
 	// a pure virtual function makes sure we always override the function hit
 public:
+    virtual ~Hitable() {}
 	virtual bool hit(const ray& r, float t_min, float t_max, hit_record& rec) const = 0;
 	virtual bool bounding_box(float t0, float t1, aabb& box)const = 0;
 };
@@ -45,7 +46,13 @@ public:
 class bvh_node :public Hitable
 {
 public:
-	bvh_node() {}
+	~bvh_node() {
+        // Leaves borrow one primitive. Branches own their two child nodes.
+        if (left != right) {
+            delete left;
+            delete right;
+        }
+    }
 	bvh_node(Hitable** l, int n, float time0, float time1);
 	virtual bool hit(const ray& r, float tmin, float tmax, hit_record& rec)const;
 	virtual bool bounding_box(float t0, float t1, aabb& box) const;

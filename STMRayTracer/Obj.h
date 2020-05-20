@@ -1,4 +1,5 @@
 #pragma once
+#include <memory>
 #include <sstream>
 #include <vector>
 #include "Triangle.h"
@@ -12,7 +13,21 @@ int obj_index(const char* text, int count) {
     return i < 0 ? count+i : i-1;
 }
 
-Hitable* load_obj(const char* path, Material* material) {
+struct ObjMesh : public Hitable {
+    std::vector<Triangle> triangles;
+    std::unique_ptr<bvh_node> root;
+
+    bool hit(const ray& r, float tmin, float tmax, hit_record& rec) const {
+        if (!root->hit(r,tmin,tmax,rec)) return false;
+        if (dot(rec.normal,r.direction()) > 0) rec.normal = -rec.normal;
+        return true;
+    }
+    bool bounding_box(float a, float b, aabb& bounds) const {
+        return root->bounding_box(a,b,bounds);
+    }
+};
+
+std::unique_ptr<ObjMesh> load_obj(const char* path, Material* material) {
     size_t size;
     char* data = (char*)SDL_LoadFile(path,&size);
     if (!data) return nullptr;
@@ -66,14 +81,18 @@ Hitable* load_obj(const char* path, Material* material) {
     float scale = 2/ffmax(extent.x(),ffmax(extent.y(),extent.z()));
     for (vec3& p : vertices) p = (p-center)*scale;
 
-    std::vector<Hitable*> faces;
+    auto mesh = std::make_unique<ObjMesh>();
+    mesh->triangles.reserve(indices.size()/3);
     for (size_t i=0; i<indices.size(); i+=3) {
         ObjIndex a = indices[i], b = indices[i+1], c = indices[i+2];
         vec3 p = vertices[a.vertex], q = vertices[b.vertex], r = vertices[c.vertex];
         if (a.normal >= 0 && b.normal >= 0 && c.normal >= 0)
-            faces.push_back(new Triangle(p,q,r,material,normals[a.normal],normals[b.normal],normals[c.normal]));
+            mesh->triangles.emplace_back(p,q,r,material,normals[a.normal],normals[b.normal],normals[c.normal]);
         else
-            faces.push_back(new Triangle(p,q,r,material));
+            mesh->triangles.emplace_back(p,q,r,material);
     }
-    return new bvh_node(faces.data(),faces.size(),0,1);
+    std::vector<Hitable*> faces;
+    for (Triangle& tri : mesh->triangles) faces.push_back(&tri);
+    mesh->root = std::make_unique<bvh_node>(faces.data(),faces.size(),0,1);
+    return mesh;
 }
