@@ -433,11 +433,31 @@ int main(int argc, char** argv)
     bool saved = false;
     const char* names[] = {"Cornell spheres", "Cornell box", "Depth of field",
                            "Motion blur", "Earth", "Random spheres", "Cornell smoke", "Trefoil", "PBR spheres", "PBR single", "OBJ"};
+    auto select_scene = [&](int next) {
+        id = next;
+        scene = get_scene(id);
+        yaw = pitch = 0;
+        cam = scene.camera();
+        restart();
+        paused = false;
+    };
     while (running) {
+        bool redraw = false;
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
             ImGui_ImplSDL2_ProcessEvent(&event);
             if (quit(event)) running = false;
+            if (event.type == SDL_DROPFILE) {
+                auto mesh = load_obj(event.drop.file, &pottery);
+                if (mesh) {
+                    model = std::move(mesh);
+                    select_scene(10);
+                    redraw = true;
+                } else {
+                    fprintf(stderr, "Cannot load OBJ: %s\n", event.drop.file);
+                }
+                SDL_free(event.drop.file);
+            }
             if (event.type == SDL_KEYDOWN && !event.key.repeat && event.key.keysym.sym == SDLK_h)
                 visible = !visible;
         }
@@ -446,7 +466,6 @@ int main(int argc, char** argv)
         ImGui::NewFrame();
 
         ImGuiIO& io = ImGui::GetIO();
-        bool redraw = false;
         bool orbit = id == 7 && !io.WantCaptureMouse && ImGui::IsMouseDragging(0);
         if (orbit) {
             yaw -= io.MouseDelta.x * .01f;
@@ -463,12 +482,8 @@ int main(int argc, char** argv)
             if (ImGui::Begin("Render", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
                 ImGui::PushItemWidth(152);
                 if (ImGui::Combo("Scene", &id, names, IM_ARRAYSIZE(names))) {
-                    yaw = pitch = 0;
-                    scene = get_scene(id);
+                    select_scene(id);
                     redraw = true;
-                    cam = scene.camera();
-                    restart();
-                    paused = false;
                 }
                 bool changed = ImGui::SliderFloat("FOV", &scene.fov, 10, 90, "%.1f");
                 float range = use_sky ? 1 : 100;
