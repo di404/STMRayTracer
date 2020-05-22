@@ -257,6 +257,15 @@ struct Scene {
     vec3 eye, target;
     float fov, focus, aperture, shutter;
 
+    void orbit(float dx, float dy) {
+        vec3 offset = eye-target;
+        float radius = offset.length();
+        float yaw = atan2(offset.x(),offset.z()) + dx;
+        float pitch = asin(offset.y()/radius) + dy;
+        pitch = ffmax(-1.5f,ffmin(1.5f,pitch));
+        eye = target + radius*vec3(sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch));
+    }
+
     Camera camera() const {
         Camera cam(eye, target, vec3(0,1,0), fov, float(texWidth)/texHeight, aperture, focus);
         cam.shutter = shutter;
@@ -427,7 +436,6 @@ int main(int argc, char** argv)
 
     init_window();
     int tile_index = 1;
-    float yaw = 0, pitch = 0;
     bool running = true, visible = true, paused = false;
     Uint32 saved_at = 0;
     bool saved = false;
@@ -436,7 +444,6 @@ int main(int argc, char** argv)
     auto select_scene = [&](int next) {
         id = next;
         scene = get_scene(id);
-        yaw = pitch = 0;
         cam = scene.camera();
         restart();
         paused = false;
@@ -466,11 +473,9 @@ int main(int argc, char** argv)
         ImGui::NewFrame();
 
         ImGuiIO& io = ImGui::GetIO();
-        bool orbit = id == 7 && !io.WantCaptureMouse && ImGui::IsMouseDragging(0);
+        bool orbit = (id == 7 || id == 10) && !io.WantCaptureMouse && ImGui::IsMouseDragging(0);
         if (orbit) {
-            yaw -= io.MouseDelta.x * .01f;
-            pitch = ffmax(-1.5f, ffmin(1.5f, pitch + io.MouseDelta.y * .01f));
-            scene.eye = scene.target + 12*vec3(sin(yaw)*cos(pitch), sin(pitch), cos(yaw)*cos(pitch));
+            scene.orbit(-io.MouseDelta.x*.01f, io.MouseDelta.y*.01f);
             cam = scene.camera();
             restart();
             paused = false;
@@ -489,12 +494,11 @@ int main(int argc, char** argv)
                 float range = use_sky ? 1 : 100;
                 changed |= ImGui::SliderFloat("Aperture", &scene.aperture, 0, range, "%.2f");
                 changed |= ImGui::SliderFloat("Focus", &scene.focus, range, 16*range, "%.1f");
+                if ((id == 7 || id == 10) && ImGui::Button("Front")) {
+                    scene.eye = get_scene(id).eye;
+                    changed = true;
+                }
                 if (id == 7) {
-                    if (ImGui::Button("Front")) {
-                        yaw = pitch = 0;
-                        scene.eye = get_scene(id).eye;
-                        changed = true;
-                    }
                     changed |= ImGui::SliderFloat("Film", &chrome.thickness, 0, 900, "%.0f nm");
                     changed |= ImGui::SliderFloat("Fuzz", &chrome.fuzz, 0, .3f, "%.3f");
                 }
@@ -505,9 +509,14 @@ int main(int argc, char** argv)
                         changed = true;
                     }
                 }
-                if (id == 9) {
-                    changed |= ImGui::SliderFloat("Roughness", &sample_ball.roughness, 0, 1, "%.2f");
-                    changed |= ImGui::SliderFloat("Metallic", &sample_ball.metallic, 0, 1, "%.2f");
+                if (id == 10) {
+                    ImGui::Text("%d triangles", int(model->triangles.size()));
+                    changed |= ImGui::ColorEdit3("Base color", pottery.base.e);
+                }
+                if (id == 9 || id == 10) {
+                    PBR& m = id == 10 ? pottery : sample_ball;
+                    changed |= ImGui::SliderFloat("Roughness", &m.roughness, 0, 1, "%.2f");
+                    changed |= ImGui::SliderFloat("Metallic", &m.metallic, 0, 1, "%.2f");
                 }
                 if (use_studio)
                     changed |= ImGui::SliderFloat("HDRI", &light_angle, -180, 180, "%.0f deg");
