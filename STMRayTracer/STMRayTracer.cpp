@@ -406,6 +406,12 @@ void restart() {
 int main(int argc, char** argv)
 {
     const char* output = argc > 1 ? argv[1] : nullptr;
+    const char* obj = nullptr;
+    const char* ext = output ? SDL_strrchr(output, '.') : nullptr;
+    if (ext && !SDL_strcasecmp(ext, ".obj")) {
+        obj = output;
+        output = nullptr;
+    }
     int samples = argc > 3 ? atoi(argv[3]) : 100;
     int id = argc > 2 ? atoi(argv[2]) : (output ? 0 : 10);
     for (int i=4; i<argc; i++) {
@@ -416,14 +422,17 @@ int main(int argc, char** argv)
         else if (string(argv[i]) == "--rotate" && i+1 < argc)
             light_angle = atof(argv[++i]);
         else if (string(argv[i]) == "--obj" && i+1 < argc) {
-            model = load_obj(argv[++i], &pottery);
-            if (!model) {
-                fprintf(stderr, "Cannot load OBJ: %s\n", argv[i]);
-                return 1;
-            }
-            id = 10;
+            obj = argv[++i];
         }
         else if (id == 7 && i == 4) chrome.thickness = atof(argv[i]);
+    }
+    if (obj) {
+        model = load_obj(obj, &pottery);
+        if (!model) {
+            fprintf(stderr, "Cannot load OBJ: %s\n", obj);
+            return 1;
+        }
+        id = 10;
     }
     Scene scene = get_scene(id);
     if (!scene.world) return 1;
