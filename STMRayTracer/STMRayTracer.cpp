@@ -275,6 +275,7 @@ struct Scene {
 
 PBR pottery(vec3(.085,.36,.39), .22f, .35f);
 unique_ptr<ObjMesh> model;
+string model_path;
 
 Scene get_scene(int id) {
     if (id < 0 || id > 10) id = 0;
@@ -313,6 +314,8 @@ Scene get_scene(int id) {
         scene = {cornell_box(id == 1, id == 6), vec3(278,278,-700), vec3(278,278,0), 40, 950, 0, 0};
     return scene;
 }
+
+#include "SceneFile.h"
 
 int pass = 0, completed_tiles = 0;
 double render_seconds = 0;
@@ -432,6 +435,7 @@ int main(int argc, char** argv)
             fprintf(stderr, "Cannot load OBJ: %s\n", obj);
             return 1;
         }
+        model_path = obj;
         id = 10;
     }
     Scene scene = get_scene(id);
@@ -448,8 +452,7 @@ int main(int argc, char** argv)
     bool running = true, visible = true, paused = false;
     Uint32 saved_at = 0;
     bool saved = false;
-    const char* names[] = {"Cornell spheres", "Cornell box", "Depth of field",
-                           "Motion blur", "Earth", "Random spheres", "Cornell smoke", "Trefoil", "PBR spheres", "PBR single", "OBJ"};
+    const char* message = "";
     auto select_scene = [&](int next) {
         id = next;
         scene = get_scene(id);
@@ -466,6 +469,7 @@ int main(int argc, char** argv)
             if (event.type == SDL_DROPFILE) {
                 auto mesh = load_obj(event.drop.file, &pottery);
                 if (mesh) {
+                    model_path = event.drop.file;
                     model = std::move(mesh);
                     select_scene(10);
                     redraw = true;
@@ -558,10 +562,16 @@ int main(int argc, char** argv)
                 ImGui::SameLine();
                 if (ImGui::Button("Save PNG")) {
                     saved = save_picture("render.png");
+                    message = "Saved render.png";
+                    saved_at = SDL_GetTicks();
+                }
+                if (ImGui::Button("Save scene")) {
+                    saved = save_scene(scene,id,samples);
+                    message = "Saved scene.json";
                     saved_at = SDL_GetTicks();
                 }
                 if (saved_at && SDL_GetTicks() - saved_at < 2000)
-                    ImGui::TextUnformatted(saved ? "Saved render.png" : "Save failed");
+                    ImGui::TextUnformatted(saved ? message : "Failed");
                 ImGui::PopItemWidth();
             }
             ImGui::End();

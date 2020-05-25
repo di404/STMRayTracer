@@ -40,3 +40,12 @@ if(APPLE)
     target_link_libraries(imgui PRIVATE "-framework CoreFoundation")
 endif()
 target_link_libraries(STMRayTracer PRIVATE imgui)
+
+FetchContent_Declare(json
+    URL https://codeload.github.com/nlohmann/json/tar.gz/refs/tags/v3.8.0
+    URL_HASH SHA256=7d0edf65f2ac7390af5e5a0b323b31202a6c11d744a74b588dc30f5a8c9865ba)
+FetchContent_GetProperties(json)
+if(NOT json_POPULATED)
+    FetchContent_Populate(json)
+endif()
+target_include_directories(STMRayTracer PRIVATE ${json_SOURCE_DIR}/single_include)
