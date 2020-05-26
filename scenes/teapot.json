@@ -1,0 +1,17 @@
+{
+  "scene": "OBJ",
+  "obj": "../STMRayTracer/teapot.obj",
+  "camera": {
+    "eye": [1.65, 1.55, 3.6],
+    "target": [0, 0, 0],
+    "fov": 28,
+    "focus": 4.25
+  },
+  "material": {
+    "base": [0.88, 0.38, 0.12],
+    "roughness": 0.16,
+    "metallic": 0.95
+  },
+  "rotation": 30,
+  "samples": 256
+}

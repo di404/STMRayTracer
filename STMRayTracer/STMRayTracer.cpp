@@ -151,6 +151,7 @@ void update() {
 }
 
 Hitable* random_scene() {
+    start_sample(5);
     Hitable* list[500];
     int i = 0;
     list[i++] = new sphere(vec3(0,-1000,0),1000,
@@ -409,6 +410,8 @@ void restart() {
 int main(int argc, char** argv)
 {
     const char* output = argc > 1 ? argv[1] : nullptr;
+    const char* scene_file = is_scene(output) ? output : nullptr;
+    if (scene_file) output = argc > 2 ? argv[2] : nullptr;
     const char* obj = nullptr;
     const char* ext = output ? SDL_strrchr(output, '.') : nullptr;
     if (ext && !SDL_strcasecmp(ext, ".obj")) {
@@ -438,7 +441,10 @@ int main(int argc, char** argv)
         model_path = obj;
         id = 10;
     }
-    Scene scene = get_scene(id);
+    Scene scene;
+    if (scene_file) {
+        if (!load_scene(scene_file,scene,id,samples)) return 1;
+    } else scene = get_scene(id);
     if (!scene.world) return 1;
     Camera cam = scene.camera();
     if (output) {
@@ -460,6 +466,16 @@ int main(int argc, char** argv)
         restart();
         paused = false;
     };
+    auto open_scene = [&](const char* file) {
+        saved = load_scene(file,scene,id,samples);
+        message = "Scene loaded";
+        saved_at = SDL_GetTicks();
+        if (!saved) return false;
+        cam = scene.camera();
+        restart();
+        paused = false;
+        return true;
+    };
     while (running) {
         bool redraw = false;
         SDL_Event event;
@@ -467,6 +483,11 @@ int main(int argc, char** argv)
             ImGui_ImplSDL2_ProcessEvent(&event);
             if (quit(event)) running = false;
             if (event.type == SDL_DROPFILE) {
+                if (is_scene(event.drop.file)) {
+                    redraw = open_scene(event.drop.file);
+                    SDL_free(event.drop.file);
+                    continue;
+                }
                 auto mesh = load_obj(event.drop.file, &pottery);
                 if (mesh) {
                     model_path = event.drop.file;
@@ -570,6 +591,8 @@ int main(int argc, char** argv)
                     message = "Saved scene.json";
                     saved_at = SDL_GetTicks();
                 }
+                ImGui::SameLine();
+                if (ImGui::Button("Load scene")) redraw |= open_scene("scene.json");
                 if (saved_at && SDL_GetTicks() - saved_at < 2000)
                     ImGui::TextUnformatted(saved ? message : "Failed");
                 ImGui::PopItemWidth();
