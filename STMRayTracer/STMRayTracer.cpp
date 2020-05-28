@@ -144,11 +144,14 @@ void init_window() {
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, texWidth, texHeight, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
 }
 
-void update() {
+RayPath path;
+
+void update(const Camera& cam) {
     glBindTexture(GL_TEXTURE_2D, image);
     glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, texWidth, texHeight, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
     ImGui::GetBackgroundDrawList()->AddImage((ImTextureID)(intptr_t)image,
         ImVec2(0,0), ImGui::GetIO().DisplaySize);
+    if (path.end) draw_path(path,cam);
     ImGui::Render();
     int w, h;
     SDL_GL_GetDrawableSize(window, &w, &h);
@@ -371,7 +374,6 @@ vec3 sample_pixel(Camera& cam, Hitable* world, int x, int y, int sample, RayPath
     float v = float(texHeight - 1 - y + random_double()) / texHeight;
     ray r = cam.get_ray(u,v);
     if (path) {
-        path->origin = r.origin();
         path->hits.clear();
         path->escape = vec3(0,0,0);
     }
@@ -422,6 +424,7 @@ void render_tiles(Camera& cam, Hitable* world, bool interactive) {
 }
 
 void restart() {
+    path.end = nullptr;
     pass = completed_tiles = 0;
     render_seconds = 0;
     memset(pixels, 0, sizeof(pixels));
@@ -534,6 +537,12 @@ int main(int argc, char** argv)
             restart();
             paused = false;
         }
+        if (!io.WantCaptureMouse && ImGui::IsMouseClicked(1)) {
+            path.x = int(io.MousePos.x*texWidth/io.DisplaySize.x);
+            path.y = int(io.MousePos.y*texHeight/io.DisplaySize.y);
+            path.sample = 0;
+            sample_pixel(cam,scene.world,path.x,path.y,path.sample,&path);
+        }
         if (visible) {
             ImGui::SetNextWindowPos(ImVec2(12,12), ImGuiCond_Once);
             ImGui::SetNextWindowCollapsed(true, ImGuiCond_Once);
@@ -613,6 +622,22 @@ int main(int argc, char** argv)
                 }
                 ImGui::SameLine();
                 if (ImGui::Button("Load scene")) redraw |= open_scene("scene.json");
+                if (path.end) {
+                    ImGui::Separator();
+                    ImGui::Text("Pixel %d, %d",path.x,path.y);
+                    int number = path.sample+1;
+                    if (ImGui::SliderInt("Sample",&number,1,samples)) {
+                        path.sample = number-1;
+                        sample_pixel(cam,scene.world,path.x,path.y,path.sample,&path);
+                    }
+                    int count = path.hits.size();
+                    if (count) {
+                        ImGui::SliderInt("Hit",&path.step,1,count);
+                        ImGui::Text("%d. %s",path.step,path.hits[path.step-1].name);
+                    }
+                    if (path.step == count) ImGui::Text("End: %s",path.end);
+                    if (ImGui::Button("Clear path")) path.end = nullptr;
+                }
                 if (saved_at && SDL_GetTicks() - saved_at < 2000)
                     ImGui::TextUnformatted(saved ? message : "Failed");
                 ImGui::PopItemWidth();
@@ -621,12 +646,12 @@ int main(int argc, char** argv)
         }
         if (orbit || redraw) {
             preview(cam, scene.world);
-            update();
+            update(cam);
             continue;
         }
         if (!paused && pass < samples)
             render_tiles(cam, scene.world, true);
-        update();
+        update(cam);
         if (paused || pass >= samples) SDL_Delay(20);
     }
     glDeleteTextures(1, &image);
