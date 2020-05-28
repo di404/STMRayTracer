@@ -28,6 +28,7 @@
 #include "Studio.h"
 #include "PBR.h"
 #include "Obj.h"
+#include "Path.h"
 
 
 using namespace std;
@@ -64,9 +65,10 @@ vec3 random_in_sphere() {
     return p;
 }
 
-vec3 color(const ray& r, Hitable* world, int depth) {
+vec3 color(const ray& r, Hitable* world, int depth, RayPath* path = nullptr) {
     hit_record rec;
     if (world->hit(r, 0.001, max_distance, rec)) {
+        if (path) path->record(rec);
         // 散射后的光线
         ray scattered;
         // 衰减
@@ -75,10 +77,12 @@ vec3 color(const ray& r, Hitable* world, int depth) {
         vec3 emitted = rec.mat_ptr->emitted(rec.u, rec.v, rec.p);
         if (depth < 50 && rec.mat_ptr->scatter(r, rec, attenuation, scattered)) {
             // 递归 衰减
-            return emitted + attenuation * color(scattered, world, depth + 1);
+            return emitted + attenuation * color(scattered, world, depth + 1, path);
         }
         else
         {
+            if (path) path->end = depth == 50 ? "Limit" :
+                (emitted.squared_length() > 0 ? "Light" : "Stopped");
             return emitted;
         }
     }
@@ -87,6 +91,10 @@ vec3 color(const ray& r, Hitable* world, int depth) {
     //    return 0.5 * color(ray(rec.p, target - rec.p), world );
     //}
     else {
+        if (path) {
+            path->end = use_studio ? "HDRI" : (use_sky ? "Sky" : "Miss");
+            path->escape = unit_vector(r.direction());
+        }
         if (use_studio) return studio.sample(unit_vector(r.direction()));
         if (!use_sky) return vec3(0,0,0);
         vec3 unit_dir = unit_vector(r.direction());
@@ -357,14 +365,26 @@ void preview(Camera& cam, Hitable* world) {
     });
 }
 
+vec3 sample_pixel(Camera& cam, Hitable* world, int x, int y, int sample, RayPath* path = nullptr) {
+    start_sample((unsigned long long)sample * texWidth * texHeight + y*texWidth + x);
+    float u = float(x + random_double()) / texWidth;
+    float v = float(texHeight - 1 - y + random_double()) / texHeight;
+    ray r = cam.get_ray(u,v);
+    if (path) {
+        path->origin = r.origin();
+        path->hits.clear();
+        path->escape = vec3(0,0,0);
+    }
+    vec3 result = color(r,world,0,path);
+    if (path) path->step = path->hits.size();
+    return result;
+}
+
 void render_row(Camera& cam, Hitable* world, int row, int left, int right) {
     for (int i = left; i < right; i++) {
         int index = texWidth * row + i;
-        start_sample((unsigned long long)pass * texWidth * texHeight + index);
-        float u = float(i + random_double()) / texWidth;
-        float v = float(texHeight - 1 - row + random_double()) / texHeight;
         if (pass == 0) accumulation[index] = vec3(0,0,0);
-        accumulation[index] += color(cam.get_ray(u,v), world, 0);
+        accumulation[index] += sample_pixel(cam,world,i,row,pass);
         vec3 col = accumulation[index] / float(pass + 1);
         display_pixel(index, col);
     }
