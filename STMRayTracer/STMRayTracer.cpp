@@ -146,7 +146,7 @@ void init_window() {
 
 RayPath path;
 
-void update(const Camera& cam) {
+bool update(const Camera& cam, const char* capture = nullptr) {
     glBindTexture(GL_TEXTURE_2D, image);
     glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, texWidth, texHeight, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
     ImGui::GetBackgroundDrawList()->AddImage((ImTextureID)(intptr_t)image,
@@ -158,7 +158,18 @@ void update(const Camera& cam) {
     glViewport(0,0,w,h);
     glClear(GL_COLOR_BUFFER_BIT);
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+    if (capture) {
+        vector<uint8_t> rgba(w*h*4);
+        glReadPixels(0,0,w,h,GL_RGBA,GL_UNSIGNED_BYTE,rgba.data());
+        for (int y=0; y<h/2; ++y)
+            swap_ranges(rgba.begin()+y*w*4,rgba.begin()+(y+1)*w*4,rgba.begin()+(h-1-y)*w*4);
+        FILE* fp = fopen(capture,"wb");
+        if (!fp) return false;
+        svpng(fp,w,h,rgba.data(),1);
+        return fclose(fp) == 0;
+    }
     SDL_GL_SwapWindow(window);
+    return true;
 }
 
 Hitable* random_scene() {
@@ -443,13 +454,21 @@ int main(int argc, char** argv)
     }
     int samples = argc > 3 ? atoi(argv[3]) : 100;
     int id = argc > 2 ? atoi(argv[2]) : (output ? 0 : 10);
-    for (int i=4; i<argc; i++) {
+    bool show_path = false;
+    for (int i=scene_file ? 3 : 4; i<argc; i++) {
         if (string(argv[i]) == "--threads" && i+1 < argc)
             threads = std::min(cpu_threads, std::max(1, atoi(argv[++i])));
         else if (string(argv[i]) == "--tile" && i+1 < argc)
             tile_size = std::min(texWidth, std::max(1, atoi(argv[++i])));
         else if (string(argv[i]) == "--rotate" && i+1 < argc)
             light_angle = atof(argv[++i]);
+        else if (string(argv[i]) == "--ray" && i+2 < argc) {
+            path.x = atoi(argv[++i]);
+            path.y = atoi(argv[++i]);
+            show_path = true;
+        }
+        else if (string(argv[i]) == "--sample" && i+1 < argc)
+            path.sample = atoi(argv[++i])-1;
         else if (string(argv[i]) == "--obj" && i+1 < argc) {
             obj = argv[++i];
         }
@@ -473,10 +492,15 @@ int main(int argc, char** argv)
     if (output) {
         while (pass < samples) render_tiles(cam, scene.world, false);
         printf("scene %d, %d spp, %d threads, tile %d: %.3f s\n", id, samples, threads, tile_size, render_seconds);
-        return save_picture(output) ? 0 : 1;
+        if (!show_path) return save_picture(output) ? 0 : 1;
     }
 
     init_window();
+    if (show_path) {
+        sample_pixel(cam,scene.world,path.x,path.y,path.sample,&path);
+        for (auto hit : path.hits) printf("%s -> ",hit.name);
+        printf("%s\n",path.end);
+    }
     int tile_index = 1;
     bool running = true, visible = true, paused = false;
     Uint32 saved_at = 0;
@@ -499,6 +523,7 @@ int main(int argc, char** argv)
         paused = false;
         return true;
     };
+    bool save_path = false;
     while (running) {
         bool redraw = false;
         SDL_Event event;
@@ -542,6 +567,14 @@ int main(int argc, char** argv)
             path.y = int(io.MousePos.y*texHeight/io.DisplaySize.y);
             path.sample = 0;
             sample_pixel(cam,scene.world,path.x,path.y,path.sample,&path);
+        }
+        if (output) return update(cam,output) ? 0 : 1;
+        if (save_path) {
+            saved = update(cam,"path.png");
+            save_path = false;
+            saved_at = SDL_GetTicks();
+            message = "Saved path.png";
+            continue;
         }
         if (visible) {
             ImGui::SetNextWindowPos(ImVec2(12,12), ImGuiCond_Once);
@@ -637,6 +670,8 @@ int main(int argc, char** argv)
                     }
                     if (path.step == count) ImGui::Text("End: %s",path.end);
                     if (ImGui::Button("Clear path")) path.end = nullptr;
+                    ImGui::SameLine();
+                    save_path = ImGui::Button("Save path");
                 }
                 if (saved_at && SDL_GetTicks() - saved_at < 2000)
                     ImGui::TextUnformatted(saved ? message : "Failed");
