@@ -454,7 +454,7 @@ int main(int argc, char** argv)
     }
     int samples = argc > 3 ? atoi(argv[3]) : 100;
     int id = argc > 2 ? atoi(argv[2]) : (output ? 0 : 10);
-    bool show_path = false;
+    bool show_path = false, write_scene = false;
     for (int i=scene_file ? 3 : 4; i<argc; i++) {
         if (string(argv[i]) == "--threads" && i+1 < argc)
             threads = std::min(cpu_threads, std::max(1, atoi(argv[++i])));
@@ -462,6 +462,8 @@ int main(int argc, char** argv)
             tile_size = std::min(texWidth, std::max(1, atoi(argv[++i])));
         else if (string(argv[i]) == "--rotate" && i+1 < argc)
             light_angle = atof(argv[++i]);
+        else if (string(argv[i]) == "--save-scene")
+            write_scene = true;
         else if (string(argv[i]) == "--ray" && i+2 < argc) {
             path.x = atoi(argv[++i]);
             path.y = atoi(argv[++i]);
@@ -488,6 +490,7 @@ int main(int argc, char** argv)
         if (!load_scene(scene_file,scene,id,samples)) return 1;
     } else scene = get_scene(id);
     if (!scene.world) return 1;
+    if (write_scene && !save_scene(scene,id,samples)) return 1;
     Camera cam = scene.camera();
     if (output) {
         while (pass < samples) render_tiles(cam, scene.world, false);
