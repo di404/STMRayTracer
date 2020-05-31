@@ -565,11 +565,16 @@ int main(int argc, char** argv)
             restart();
             paused = false;
         }
-        if (!io.WantCaptureMouse && ImGui::IsMouseClicked(1)) {
-            path.x = int(io.MousePos.x*texWidth/io.DisplaySize.x);
-            path.y = int(io.MousePos.y*texHeight/io.DisplaySize.y);
-            path.sample = 0;
-            sample_pixel(cam,scene.world,path.x,path.y,path.sample,&path);
+        if (!io.WantCaptureMouse && ImGui::IsMouseDown(1) &&
+            ImGui::IsMouseHoveringRect(ImVec2(0,0),io.DisplaySize,false)) {
+            int x = int(io.MousePos.x*texWidth/io.DisplaySize.x);
+            int y = int(io.MousePos.y*texHeight/io.DisplaySize.y);
+            if (!path.end || x != path.x || y != path.y) {
+                if (!path.end) path.sample = 0;
+                path.x = x;
+                path.y = y;
+                sample_pixel(cam,scene.world,x,y,path.sample,&path);
+            }
         }
         if (output) return update(cam,output) ? 0 : 1;
         if (save_path) {
